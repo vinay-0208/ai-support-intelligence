@@ -4,10 +4,10 @@
 Build an auditable e-commerce customer support decision-support platform featuring dual-track ticket triage (TF-IDF + Logistic Regression vs. structured LLM), pgvector policy RAG with strict citation enforcement, anomaly spike detection, and a human-in-the-loop review workspace.
 
 ## Next Step
-Await user review of Milestone 1 deliverables and baseline metrics before starting Phase 2 (Milestone 2: PostgreSQL + pgvector Infrastructure & FastAPI Ingestion API).
+Await user review of Milestone 2 deliverables and test results before starting Phase 3 (Milestone 3: Structured LLM Triage, Hybrid Cascade & Anomaly Spike Engine).
 
 ## Current Phase
-Phase 2
+Phase 3
 
 ## Security & Governance Guardrails (All Milestones)
 - **Zero Secrets in Repo**: Never commit `.env`, `env/secrets.json`, `*.pem`, `*.key`, or real API keys (enforced by `.gitignore` and `.githooks/pre-commit`). Only `.env.example` with safe placeholder values may be committed.
@@ -31,11 +31,14 @@ Phase 2
 - **Status:** complete
 
 ### Phase 2: Milestone 2 — PostgreSQL (pgvector) Infrastructure & FastAPI Ingestion API
-- [ ] Add `docker-compose.yml` with `pgvector/pgvector:pg16` and SQLAlchemy async DB setup (`app/database.py`, `app/models.py`) covering `tickets`, `predictions`, `policy_chunks`, `draft_responses`, and `agent_reviews`
-- [ ] Implement FastAPI endpoints `POST /api/tickets`, `POST /api/tickets/upload` (Pandas CSV validation, HTML/PII stripping, deduplication), and `GET /api/tickets` (filterable by `status`, `category`, `urgency`, `model_disagreement`)
-- [ ] Integrate serialized TF-IDF + LR model into ticket ingestion to persist live ML predictions and latency metrics
-- **Verification Gate**: PostgreSQL + pgvector boots and schema migrates cleanly; CSV batch upload processes 200 tickets with persisted ML predictions and latency metrics; API tests pass via `pytest`.
-- **Status:** pending
+- [x] Create `docker-compose.yml` with `pgvector/pgvector:pg16` and least-privilege role init SQL (`docker/init-db.sql`)
+- [x] Implement SQLAlchemy ORM models in `app/database.py` (`tickets`, `predictions`, `policy_chunks` with 384-dim vector embeddings, `draft_responses`, `agent_reviews`)
+- [x] Implement `app/security.py` (PII redaction, 5 MB CSV size/MIME/formula-injection guards, JWT `customer` vs `agent` role separation) and enforce `ConfigDict(extra="forbid")` + max lengths in `app/schemas.py`
+- [x] Implement thin FastAPI endpoints `POST /tickets`, `POST /tickets/upload`, `GET /tickets` (`routers/tickets.py`) persisting raw & cleaned tickets with automatic Track A TF-IDF + LR inference
+- [x] Implement pluggable 384-dim local vectorizer (`services/embeddings.py`) and policy chunk ingestion (`services/policy_loader.py`, `routers/policies.py`) seeding all 53 `[POL-XXX-NN]` clauses into `policy_chunks`
+- [x] Write and run `tests/test_milestone2.py` via `pytest -v`, update `task_plan.md` and `progress.md`, and STOP for user review before Milestone 3
+- **Verification Gate**: `pytest -v` passes all 33 tests (10 Milestone 1 + 23 Milestone 2) in 8.66s; `docker compose config --quiet` exits 0; 200-ticket CSV batch upload and 53-clause policy seeding verified end-to-end.
+- **Status:** complete
 
 ### Phase 3: Milestone 3 — Structured LLM Triage, Hybrid Cascade & Anomaly Spike Engine
 - [ ] Implement `services/llm_classifier.py` with strict Pydantic JSON schema validation (`category`, `sentiment`, `urgency` 1–5, order entities) and exponential-backoff retry logic

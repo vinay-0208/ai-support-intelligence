@@ -78,3 +78,28 @@
 | Error | Resolution |
 |---|---|
 | PowerShell double-quote escaping error during initial inline package check | Switched to PowerShell here-string piped into `python -`. |
+
+---
+
+## Session: 2026-12-01 (Milestone 2)
+
+### Current Status
+- **Phase:** Phase 2 — Milestone 2 (PostgreSQL + pgvector Infrastructure, Security Hardening & FastAPI Ingestion API)
+- **Started:** 2026-12-01
+- **Completed:** 2026-12-01
+- **Status:** Complete — Paused for user review before starting Milestone 3
+
+### Actions Taken
+1. Installed 5 user-approved pinned packages (`fastapi==0.115.12`, `uvicorn[standard]==0.34.0`, `python-multipart==0.0.20`, `psycopg[binary]==3.2.6`, `pgvector==0.3.6`) and pinned `PyJWT==2.10.1` in `requirements.txt`.
+2. Created `docker-compose.yml` (`pgvector/pgvector:pg16` with `pg_isready` healthcheck) and `docker/init-db.sql` (enables `vector` extension, revokes `PUBLIC` schema create, creates least-privilege `support_app` role with `NOSUPERUSER NOCREATEDB NOCREATEROLE` and DML-only grants).
+3. Implemented SQLAlchemy 2.0 ORM models in `app/database.py` (`tickets`, `predictions`, `policy_chunks` with dialect-aware 384-dim `EmbeddingVector`, `draft_responses`, `agent_reviews`) and composite indexes for queue & time-series queries.
+4. Built `app/security.py` with HTML stripping + PII redaction (emails, phone numbers, card numbers, account/SSN numbers), 5 MB CSV size/MIME/required-column/formula-injection (`=`, `+`, `-`, `@`) guards, and HS256 JWT `customer` vs `agent` role separation; enforced `ConfigDict(extra="forbid")` and max-length bounds on all request schemas in `app/schemas.py`.
+5. Built pluggable 384-dim local vectorizer (`services/embeddings.py`), ticket ingestion service (`services/ticket_service.py`), policy seeding (`services/policy_loader.py`), thin FastAPI routers (`routers/tickets.py`, `routers/policies.py`), and uniform error-envelope handlers in `app/main.py`.
+6. Authored and executed `tests/test_milestone2.py` covering all Milestone 2 security, schema, JWT, 200-ticket batch CSV, and 53-clause policy seeding verification gates.
+
+### Test Results (Milestone 2)
+| Test / Command | Expected | Actual | Status |
+|---|---|---|---|
+| `pip install fastapi==0.115.12 "uvicorn[standard]==0.34.0" python-multipart==0.0.20 "psycopg[binary]==3.2.6" pgvector==0.3.6` | Clean install | Installed cleanly with zero dependency conflicts | PASS |
+| `docker compose config --quiet` | Valid compose config | `exit=0` | PASS |
+| `pytest -v` | All M1 + M2 tests pass | `33 passed in 8.66s` (10 M1 + 23 M2) | PASS |

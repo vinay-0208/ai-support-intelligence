@@ -18,6 +18,7 @@ TICKET_CATEGORIES: Tuple[str, ...] = (
 )
 
 SENTIMENT_LABELS: Tuple[str, ...] = ("Negative", "Neutral", "Positive")
+USER_ROLES: Tuple[str, ...] = ("customer", "agent")
 
 POLICY_CODE_PATTERN = r"\[POL-[A-Z]{2,4}-\d{2}\]"
 
@@ -38,9 +39,17 @@ class Settings(BaseModel):
     database_url: str = Field(
         default_factory=lambda: os.getenv(
             "DATABASE_URL",
-            "postgresql+psycopg://support_user:CHANGE_ME_LOCAL_ONLY@localhost:5432/support_intelligence",
+            "postgresql+psycopg://support_app:CHANGE_ME_APP_LOCAL_ONLY@localhost:5432/support_intelligence",
         )
     )
+
+    jwt_secret_key: str = Field(
+        default_factory=lambda: os.getenv("JWT_SECRET_KEY", "dev-only-insecure-local-secret-change-me-32b")
+    )
+    jwt_algorithm: str = Field(default_factory=lambda: os.getenv("JWT_ALGORITHM", "HS256"))
+    jwt_expire_minutes: int = Field(default_factory=lambda: int(os.getenv("JWT_EXPIRE_MINUTES", "60")))
+
+    csv_max_bytes: int = Field(default_factory=lambda: int(os.getenv("CSV_MAX_BYTES", str(5 * 1024 * 1024))))
 
     ml_model_path: Path = Field(
         default_factory=lambda: Path(os.getenv("ML_MODEL_PATH", "models/baseline_tfidf_lr.joblib"))
@@ -55,6 +64,10 @@ class Settings(BaseModel):
     golden_eval_path: Path = Field(
         default_factory=lambda: Path(os.getenv("GOLDEN_EVAL_PATH", "data/golden_eval.json"))
     )
+    embedding_provider: str = Field(
+        default_factory=lambda: os.getenv("EMBEDDING_PROVIDER", "local_hash_384")
+    )
+    embedding_dim: int = Field(default_factory=lambda: int(os.getenv("EMBEDDING_DIM", "384")))
     rag_top_k: int = Field(default_factory=lambda: int(os.getenv("RAG_TOP_K", "3")))
 
     anomaly_window_days: int = Field(

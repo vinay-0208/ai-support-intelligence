@@ -1,12 +1,17 @@
-"""Markdown policy loader and `##` clause parser for RAG indexing and validation."""
+"""Markdown policy loader, `##` clause parser, and PostgreSQL/pgvector policy seeding."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
-from app.schemas import PolicyClause
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.database import PolicyChunk
+from app.schemas import PolicyChunkResponse, PolicyClause, PolicyIngestResponse
+from services.embeddings import EmbeddingProvider, get_embedding_provider
 
 CLAUSE_HEADER_RE = re.compile(r"^##\s+\[(POL-[A-Z]{2,4}-\d{2})\]\s+(.+?)\s*$")
 META_LINE_RE = re.compile(r"^\*\*([A-Za-z ]+):\*\*\s*(.+?)\s*$")
@@ -92,3 +97,85 @@ def load_policy_corpus(policies_dir: Path) -> List[PolicyClause]:
             all_clauses.append(clause)
 
     return all_clauses
+
+
+def seed_policy_chunks(
+    db: Session,
+    policies_dir: Path,
+    embedder: Optional[EmbeddingProvider] = None,
+) -> PolicyIngestResponse:
+    """Parse all policy markdown clauses, compute embeddings, and upsert into policy_chunks."""
+    clauses = load_policy_corpus(policies_dir)
+    provider = embedder or get_embedding_provider()
+
+    texts_to_embed = [
+        f"[{clause.policy_code}] {clause.section_title}\n{clause.content}"
+        for clause in clauses
+    ]
+    vectors = provider.embed_texts(texts_to_embed)
+
+    existing_rows = {
+        row.policy_code: row
+        for row in db.execute(select(PolicyChunk)).scalars().all()
+    }
+
+    inserted = 0
+    updated = 0
+    for clause, vector in zip(clauses, vectors):
+        existing = existing_rows.get(clause.policy_code)
+        if existing is not None:
+            existing.section_title = clause.section_title
+            existing.document_title = clause.document_title
+            existing.source_file = clause.source_file
+            existing.domain = clause.domain
+            existing.content = clause.content
+            existing.embedding = vector
+            existing.effective_date = clause.effective_date
+            updated += 1
+        else:
+            db.add(
+                PolicyChunk(
+                    policy_code=clause.policy_code,
+                    section_title=clause.section_title,
+                    document_title=clause.document_title,
+                    source_file=clause.source_file,
+                    domain=clause.domain,
+                    content=clause.content,
+                    embedding=vector,
+                    effective_date=clause.effective_date,
+                )
+            )
+            inserted += 1
+
+    db.commit()
+    return PolicyIngestResponse(
+        total_clauses=len(clauses),
+        inserted_count=inserted,
+        updated_count=updated,
+        embedding_dim=provider.dim,
+        provider=provider.name,
+    )
+
+
+def list_policy_chunks(
+    db: Session,
+    domain: Optional[str] = None,
+) -> List[PolicyChunkResponse]:
+    """Return persisted policy chunks ordered by policy_code."""
+    stmt = select(PolicyChunk).order_by(PolicyChunk.policy_code.asc())
+    if domain:
+        stmt = stmt.where(PolicyChunk.domain == domain)
+    rows = db.execute(stmt).scalars().all()
+    return [
+        PolicyChunkResponse(
+            id=row.id,
+            policy_code=row.policy_code,
+            section_title=row.section_title,
+            document_title=row.document_title,
+            domain=row.domain,
+            effective_date=row.effective_date,
+            content=row.content,
+            embedding_dim=len(row.embedding) if row.embedding else 0,
+        )
+        for row in rows
+    ]
