@@ -1,0 +1,30 @@
+#!/usr/bin/env sh
+# Local Git pre-commit hook to block accidental secret leaks.
+
+set -e
+
+staged_files=$(git diff --cached --name-only --diff-filter=ACM)
+[ -z "$staged_files" ] && exit 0
+
+# 1. Block forbidden secret filenames
+for file in $staged_files; do
+  case "$file" in
+    env/secrets.json|.env|.env.*|*.pem|*.key)
+      if [ "$file" != ".env.example" ]; then
+        echo "[pre-commit] BLOCKED: Forbidden secret file staged: $file" >&2
+        exit 1
+      fi
+      ;;
+  esac
+done
+
+# 2. Scan staged diff for high-confidence secret patterns
+secret_regex='(ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|sk-[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)'
+
+if git diff --cached -U0 | grep -E "^\+" | grep -Ev "^\+\+\+" | grep -Eq "$secret_regex"; then
+  echo "[pre-commit] BLOCKED: Potential secret/API key detected in staged changes." >&2
+  echo "[pre-commit] Remove the secret and store it in git-ignored env/secrets.json instead." >&2
+  exit 1
+fi
+
+exit 0

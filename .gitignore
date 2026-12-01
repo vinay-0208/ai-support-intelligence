@@ -1,0 +1,44 @@
+# Secrets & Environment
+env/secrets.json
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Backups & Sync Artifacts
+*.bak
+.tmp/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / JS
+node_modules/
+npm-debug.log*
+pnpm-debug.log*
+
+# OS & Editor Clutter
+Thumbs.db
+desktop.ini
+.DS_Store
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Python & ML Artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+models/*.pkl
+models/*.joblib
+.env
