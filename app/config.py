@@ -58,6 +58,16 @@ class Settings(BaseModel):
         default_factory=lambda: float(os.getenv("ML_CONFIDENCE_THRESHOLD", "0.80"))
     )
 
+    llm_provider: str = Field(default_factory=lambda: os.getenv("LLM_PROVIDER", "ollama"))
+    ollama_base_url: str = Field(
+        default_factory=lambda: os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+    )
+    ollama_model: str = Field(default_factory=lambda: os.getenv("OLLAMA_MODEL", "qwen3:4b"))
+    llm_timeout_seconds: float = Field(
+        default_factory=lambda: float(os.getenv("LLM_TIMEOUT_SECONDS", "60"))
+    )
+    llm_max_retries: int = Field(default_factory=lambda: int(os.getenv("LLM_MAX_RETRIES", "3")))
+
     policies_dir: Path = Field(
         default_factory=lambda: Path(os.getenv("POLICIES_DIR", "data/policies"))
     )
@@ -67,11 +77,17 @@ class Settings(BaseModel):
     embedding_provider: str = Field(
         default_factory=lambda: os.getenv("EMBEDDING_PROVIDER", "local_hash_384")
     )
+    embedding_model: str = Field(
+        default_factory=lambda: os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+    )
     embedding_dim: int = Field(default_factory=lambda: int(os.getenv("EMBEDDING_DIM", "384")))
     rag_top_k: int = Field(default_factory=lambda: int(os.getenv("RAG_TOP_K", "3")))
+    rag_similarity_threshold: float = Field(
+        default_factory=lambda: float(os.getenv("RAG_SIMILARITY_THRESHOLD", "0.49"))
+    )
 
     anomaly_window_days: int = Field(
-        default_factory=lambda: int(os.getenv("ANOMALY_WINDOW_DAYS", "14"))
+        default_factory=lambda: int(os.getenv("ANOMALY_WINDOW_DAYS", "7"))
     )
     anomaly_zscore_threshold: float = Field(
         default_factory=lambda: float(os.getenv("ANOMALY_ZSCORE_THRESHOLD", "2.0"))

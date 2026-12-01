@@ -48,16 +48,16 @@ class MLPrediction(BaseModel):
 
 
 class LLMTriageResult(BaseModel):
-    """Track B structured LLM triage output schema (Milestone 3)."""
+    """Track B structured LLM triage output schema (strict JSON enforcement)."""
 
     model_config = ConfigDict(extra="forbid")
 
     category: TicketCategory
-    confidence: float = Field(..., ge=0.0, le=1.0)
     sentiment: SentimentLabel
-    urgency_score: int = Field(..., ge=1, le=5)
-    order_entities: Dict[str, Optional[str]] = Field(default_factory=dict)
-    rationale: str = Field(..., min_length=5, max_length=1000)
+    urgency: int = Field(..., ge=1, le=5)
+    entities: Dict[str, Optional[str]] = Field(default_factory=dict)
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    reasoning: str = Field(..., min_length=5, max_length=1000)
 
 
 class PolicyClause(BaseModel):
@@ -101,7 +101,7 @@ class GoldenEvalTicket(BaseModel):
 
 
 class DraftResponseSchema(BaseModel):
-    """Grounded RAG draft output with mandatory citation tracking (Milestone 4)."""
+    """Grounded RAG draft output with mandatory citation tracking."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -127,6 +127,25 @@ class PolicyIngestRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     policies_dir: Optional[str] = Field(default=None, max_length=255)
+    embedding_provider: Optional[str] = Field(default=None, max_length=64)
+
+
+class TriageRequest(BaseModel):
+    """Request payload for running Hybrid Confidence Cascade triage on a persisted ticket."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    confidence_threshold: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    force_llm: bool = False
+
+
+class DraftRequest(BaseModel):
+    """Request payload for generating a policy-grounded cited draft."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    top_k: int = Field(default=3, ge=1, le=10)
+    similarity_threshold: Optional[float] = Field(default=None, ge=0.0, le=1.0)
 
 
 class TicketResponse(BaseModel):
@@ -146,6 +165,53 @@ class TicketResponse(BaseModel):
     ml_confidence: float
     ml_latency_ms: float
     routed_source: str
+
+
+class HybridTriageResponse(BaseModel):
+    """Side-by-side Track A ML vs. Track B LLM triage response with escalation flags."""
+
+    ticket_id: str
+    ml_category: str
+    ml_confidence: float
+    ml_latency_ms: float
+    llm_category: Optional[str] = None
+    llm_confidence: Optional[float] = None
+    llm_latency_ms: Optional[float] = None
+    sentiment: Optional[SentimentLabel] = None
+    urgency: Optional[int] = None
+    entities: Dict[str, Optional[str]] = Field(default_factory=dict)
+    reasoning: Optional[str] = None
+    routed_source: Literal["ml", "llm"]
+    escalated_to_llm: bool
+    final_category: TicketCategory
+    requires_senior_review: bool
+    escalation_reasons: List[str] = Field(default_factory=list)
+
+
+class RetrievedPolicyChunk(BaseModel):
+    """Top-k retrieved policy clause with cosine similarity score."""
+
+    chunk_id: str
+    policy_code: str
+    section_title: str
+    domain: str
+    content: str
+    similarity_score: float
+
+
+class GroundedDraftResponse(BaseModel):
+    """Policy-grounded draft response with strict citation & abstention metadata."""
+
+    draft_id: str
+    ticket_id: str
+    status: Literal["GROUNDED_DRAFT", "INSUFFICIENT_POLICY_CONTEXT"]
+    draft_text: str
+    cited_policy_codes: List[str] = Field(default_factory=list)
+    retrieved_chunks: List[RetrievedPolicyChunk] = Field(default_factory=list)
+    max_similarity: float
+    insufficient_context: bool
+    requires_senior_review: bool
+    escalation_reasons: List[str] = Field(default_factory=list)
 
 
 class BatchUploadResponse(BaseModel):
@@ -179,3 +245,28 @@ class PolicyChunkResponse(BaseModel):
     effective_date: str
     content: str
     embedding_dim: int
+
+
+class CategorySpikeMetric(BaseModel):
+    """Rolling baseline volume and Z-score spike alert for a complaint category."""
+
+    category: str
+    latest_date: str
+    current_count: int
+    rolling_mean: float
+    rolling_std: float
+    z_score: float
+    is_spike: bool
+    window_days: int
+
+
+class AnalyticsOverviewResponse(BaseModel):
+    """Operational overview including category counts and rolling Z-score spike alerts."""
+
+    total_tickets: int
+    category_counts: Dict[str, int]
+    active_spikes: List[CategorySpikeMetric]
+    all_category_metrics: List[CategorySpikeMetric]
+    window_days: int
+    zscore_threshold: float
+    min_count: int

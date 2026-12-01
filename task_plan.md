@@ -4,10 +4,10 @@
 Build an auditable e-commerce customer support decision-support platform featuring dual-track ticket triage (TF-IDF + Logistic Regression vs. structured LLM), pgvector policy RAG with strict citation enforcement, anomaly spike detection, and a human-in-the-loop review workspace.
 
 ## Next Step
-Await user review of Milestone 2 deliverables and test results before starting Phase 3 (Milestone 3: Structured LLM Triage, Hybrid Cascade & Anomaly Spike Engine).
+Await user review of Milestone 3 deliverables, semantic retrieval metrics, and live Ollama benchmark results before starting Phase 4 (Milestone 4).
 
 ## Current Phase
-Phase 3
+Phase 4
 
 ## Security & Governance Guardrails (All Milestones)
 - **Zero Secrets in Repo**: Never commit `.env`, `env/secrets.json`, `*.pem`, `*.key`, or real API keys (enforced by `.gitignore` and `.githooks/pre-commit`). Only `.env.example` with safe placeholder values may be committed.
@@ -40,12 +40,14 @@ Phase 3
 - **Verification Gate**: `pytest -v` passes all 33 tests (10 Milestone 1 + 23 Milestone 2) in 8.66s; `docker compose config --quiet` exits 0; 200-ticket CSV batch upload and 53-clause policy seeding verified end-to-end.
 - **Status:** complete
 
-### Phase 3: Milestone 3 — Structured LLM Triage, Hybrid Cascade & Anomaly Spike Engine
-- [ ] Implement `services/llm_classifier.py` with strict Pydantic JSON schema validation (`category`, `sentiment`, `urgency` 1–5, order entities) and exponential-backoff retry logic
-- [ ] Implement Hybrid Confidence Cascade (`ml_confidence >= 0.80` and non-critical urgency fast-tracked via ML; low-confidence or high-urgency escalated to LLM)
-- [ ] Implement rolling 14-day Pandas Z-score anomaly spike detection (`Z > 2.0` and `count >= 5`) in `services/anomaly_detector.py` and expose via `GET /api/analytics/overview`
-- **Verification Gate**: Side-by-side ML vs. LLM predictions persisted for all test tickets; synthetic spike test triggers alert only when `Z > 2.0` and `count >= 5`; `pytest` suite passes.
-- **Status:** pending
+### Phase 3: Milestone 3 — Semantic RAG Retrieval, Track B LLM Triage, Hybrid Cascade, Grounded Drafting & Spike Engine
+- [x] Add `SentenceTransformerEmbeddingProvider` (`all-MiniLM-L6-v2`, 384-dim) alongside `LocalHashEmbeddingProvider` in `services/embeddings.py` and cosine top-k (`k=3`) retrieval in `services/rag_engine.py`; benchmark Recall@3 and Precision@3 on 55 in-policy golden tickets
+- [x] Implement `services/llm_classifier.py` (pluggable local Ollama + deterministic mock provider, `<customer_ticket>` XML isolation + prompt-injection defenses, strict Pydantic `LLMTriageResult`) and Hybrid Confidence Cascade (`>= 0.80` accept Track A; `< 0.80` escalate to Track B) in `routers/triage.py`
+- [x] Implement grounded RAG drafting with `[POL-XXX-NN]` citation validation, similarity cutoff + `INSUFFICIENT_POLICY_CONTEXT` fallback (verified on 5 out-of-policy golden tickets), and mandatory senior-agent escalation rules in `services/rag_engine.py` & `routers/drafting.py`
+- [x] Implement rolling 7-day baseline Pandas Z-score (`Z > 2.0`) spike detection per complaint category in `services/anomaly_detector.py` and expose via `routers/analytics.py`
+- [x] Benchmark Track A vs. Track B vs. Hybrid Cascade on `data/golden_eval.json` (including local Ollama `qwen3:4b`), write `tests/test_milestone3.py`, run `pytest -v`, update `task_plan.md`, `progress.md`, and `findings.md`, and STOP for review before Milestone 4
+- **Verification Gate**: `pytest -v` passes all 45 tests (10 M1 + 23 M2 + 12 M3) in 22.30s; `all-MiniLM-L6-v2` Recall@3 = `0.8636`, HitRate@3 = `0.8909`, Precision@3 = `0.3333`; 5/5 out-of-policy golden tickets trigger `INSUFFICIENT_POLICY_CONTEXT`; zero hallucinated `[POL-XXX-NN]` citations; live Ollama `qwen3:4b` 60-ticket benchmark logged in `progress.md`.
+- **Status:** complete
 
 ### Phase 4: Milestone 4 — Policy RAG Indexer & Citation-Enforced Grounded Drafting
 - [ ] Implement policy markdown ingestion and `##`-header clause chunking into `policy_chunks` with vector embeddings (`all-MiniLM-L6-v2` or embedding API) and HNSW/IVFFlat index

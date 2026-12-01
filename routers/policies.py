@@ -1,4 +1,4 @@
-"""Thin FastAPI routes for policy markdown chunk ingestion and listing (agent role only)."""
+"""Thin FastAPI routes for policy markdown chunk ingestion, listing, and semantic search."""
 
 from __future__ import annotations
 
@@ -10,11 +10,23 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db_session
-from app.schemas import PolicyChunkResponse, PolicyIngestRequest, PolicyIngestResponse
+from app.schemas import (
+    PolicyChunkResponse,
+    PolicyIngestRequest,
+    PolicyIngestResponse,
+    RetrievedPolicyChunk,
+)
 from app.security import AppError, Principal, require_roles
+from services.embeddings import EmbeddingProvider, get_embedding_provider
 from services.policy_loader import list_policy_chunks, seed_policy_chunks
+from services.rag_engine import retrieve_policy_chunks
 
 router = APIRouter(prefix="/policies", tags=["policies"])
+
+
+def get_policy_embedder() -> EmbeddingProvider:
+    """FastAPI dependency returning the configured embedding provider."""
+    return get_embedding_provider()
 
 
 @router.post("/ingest", response_model=PolicyIngestResponse, status_code=status.HTTP_200_OK)
@@ -22,12 +34,18 @@ def ingest_policies(
     payload: Optional[PolicyIngestRequest] = None,
     _principal: Principal = Depends(require_roles("agent")),
     db: Session = Depends(get_db_session),
+    embedder: EmbeddingProvider = Depends(get_policy_embedder),
 ) -> PolicyIngestResponse:
     """Parse markdown policy corpus and seed all [POL-XXX-NN] chunks with embeddings."""
     settings = get_settings()
     policies_dir = Path(payload.policies_dir) if (payload and payload.policies_dir) else settings.policies_dir
+    provider = (
+        get_embedding_provider(payload.embedding_provider)
+        if (payload and payload.embedding_provider)
+        else embedder
+    )
     try:
-        return seed_policy_chunks(db=db, policies_dir=policies_dir)
+        return seed_policy_chunks(db=db, policies_dir=policies_dir, embedder=provider)
     except (FileNotFoundError, ValueError) as exc:
         raise AppError(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -44,3 +62,15 @@ def get_policies(
 ) -> List[PolicyChunkResponse]:
     """List seeded policy chunks (agent role only)."""
     return list_policy_chunks(db=db, domain=domain)
+
+
+@router.get("/search", response_model=List[RetrievedPolicyChunk])
+def search_policies(
+    q: str = Query(..., min_length=3, max_length=1000),
+    top_k: int = Query(default=3, ge=1, le=10),
+    _principal: Principal = Depends(require_roles("agent")),
+    db: Session = Depends(get_db_session),
+    embedder: EmbeddingProvider = Depends(get_policy_embedder),
+) -> List[RetrievedPolicyChunk]:
+    """Retrieve top-k policy chunks by cosine similarity."""
+    return retrieve_policy_chunks(db=db, query_text=q, embedder=embedder, top_k=top_k)

@@ -1,4 +1,4 @@
-"""FastAPI application entrypoint with uniform error envelopes and Milestone 2 routers."""
+"""FastAPI application entrypoint with uniform error envelopes and Milestone 2–3 routers."""
 
 from __future__ import annotations
 
@@ -8,8 +8,11 @@ from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.security import AppError
+from routers.analytics import router as analytics_router
+from routers.drafting import router as drafting_router
 from routers.policies import router as policies_router
 from routers.tickets import router as tickets_router
+from routers.triage import router as triage_router
 
 
 def create_app() -> FastAPI:
@@ -17,7 +20,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="AI Customer Support Intelligence System",
-        version="0.2.0",
+        version="0.3.0",
         description=(
             "Auditable e-commerce ticket triage, policy-grounded drafting, "
             "and human-in-the-loop operations."
@@ -26,7 +29,11 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(AppError)
     async def app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
-        detail = exc.detail if isinstance(exc.detail, dict) else {"code": "APP_ERROR", "message": str(exc.detail), "details": []}
+        detail = (
+            exc.detail
+            if isinstance(exc.detail, dict)
+            else {"code": "APP_ERROR", "message": str(exc.detail), "details": []}
+        )
         return JSONResponse(status_code=exc.status_code, content={"error": detail})
 
     @app.exception_handler(RequestValidationError)
@@ -70,6 +77,9 @@ def create_app() -> FastAPI:
 
     app.include_router(tickets_router)
     app.include_router(policies_router)
+    app.include_router(triage_router)
+    app.include_router(drafting_router)
+    app.include_router(analytics_router)
     return app
 
 

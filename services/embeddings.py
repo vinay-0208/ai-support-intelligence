@@ -1,12 +1,14 @@
-"""Pluggable 384-dim embedding providers (local fast vectorizer for Milestone 2; all-MiniLM-L6-v2 ready)."""
+"""Pluggable 384-dim embedding providers: local fast hash vectorizer + all-MiniLM-L6-v2."""
 
 from __future__ import annotations
 
-from typing import List, Protocol, Sequence
+from typing import Dict, List, Protocol, Sequence
 
 from sklearn.feature_extraction.text import HashingVectorizer
 
 from app.config import get_settings
+
+_ST_MODEL_CACHE: Dict[str, object] = {}
 
 
 class EmbeddingProvider(Protocol):
@@ -21,7 +23,7 @@ class EmbeddingProvider(Protocol):
 
 
 class LocalHashEmbeddingProvider:
-    """Deterministic, L2-normalized 384-dim local feature-hashing vectorizer (zero network I/O)."""
+    """Deterministic, L2-normalized 384-dim local feature-hashing vectorizer (fast offline tests)."""
 
     def __init__(self, dim: int = 384) -> None:
         self.dim = dim
@@ -41,13 +43,44 @@ class LocalHashEmbeddingProvider:
         return [[round(float(v), 6) for v in row] for row in matrix.toarray()]
 
 
+class SentenceTransformerEmbeddingProvider:
+    """Semantic 384-dim SentenceTransformer provider using all-MiniLM-L6-v2."""
+
+    def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2") -> None:
+        self.model_name = model_name
+        self.name = model_name
+        self.dim = 384
+        self._model = self._load_model(model_name)
+
+    @staticmethod
+    def _load_model(model_name: str):
+        if model_name not in _ST_MODEL_CACHE:
+            from sentence_transformers import SentenceTransformer
+
+            _ST_MODEL_CACHE[model_name] = SentenceTransformer(model_name)
+        return _ST_MODEL_CACHE[model_name]
+
+    def embed_texts(self, texts: Sequence[str]) -> List[List[float]]:
+        if not texts:
+            return []
+        vectors = self._model.encode(
+            list(texts),
+            normalize_embeddings=True,
+            convert_to_numpy=True,
+            show_progress_bar=False,
+        )
+        return [[round(float(v), 6) for v in row] for row in vectors]
+
+
 def get_embedding_provider(provider_name: str | None = None) -> EmbeddingProvider:
-    """Return the configured embedding provider (defaults to fast local 384-dim vectorizer)."""
+    """Return the configured embedding provider."""
     settings = get_settings()
     selected = (provider_name or settings.embedding_provider).strip().lower()
     if selected in ("local_hash_384", "local", "hash"):
         return LocalHashEmbeddingProvider(dim=settings.embedding_dim)
+    if selected in ("sentence_transformer", "sentence-transformer", "minilm", "all-minilm-l6-v2"):
+        return SentenceTransformerEmbeddingProvider(model_name=settings.embedding_model)
     raise ValueError(
-        f"Unsupported embedding provider '{selected}' in Milestone 2. "
-        "Use 'local_hash_384' (semantic all-MiniLM-L6-v2 is wired in Milestone 3)."
+        f"Unsupported embedding provider '{selected}'. "
+        "Supported values: 'sentence_transformer', 'local_hash_384'."
     )

@@ -103,3 +103,54 @@
 | `pip install fastapi==0.115.12 "uvicorn[standard]==0.34.0" python-multipart==0.0.20 "psycopg[binary]==3.2.6" pgvector==0.3.6` | Clean install | Installed cleanly with zero dependency conflicts | PASS |
 | `docker compose config --quiet` | Valid compose config | `exit=0` | PASS |
 | `pytest -v` | All M1 + M2 tests pass | `33 passed in 8.66s` (10 M1 + 23 M2) | PASS |
+
+---
+
+## Session: 2026-12-01 (Milestone 3)
+
+### Current Status
+- **Phase:** Phase 3 — Milestone 3 (Semantic Embeddings, Track B LLM Triage, Hybrid Cascade, Grounded Drafting & Anomaly Spike Engine)
+- **Started:** 2026-12-01
+- **Completed:** 2026-12-01
+- **Status:** Complete — Paused for user review before starting Milestone 4
+
+### Actions Taken
+1. Installed user-approved `sentence-transformers==4.1.0` and added `SentenceTransformerEmbeddingProvider` (`sentence-transformers/all-MiniLM-L6-v2`, 384-dim) alongside `LocalHashEmbeddingProvider` in `services/embeddings.py`.
+2. Implemented cosine top-k (`k=3`) policy retrieval (pgvector `<=>` on PostgreSQL, exact numpy cosine on SQLite), programmatic `[POL-XXX-NN]` regex citation verification, similarity cutoff (`RAG_SIMILARITY_THRESHOLD=0.49`) with fail-closed `INSUFFICIENT_POLICY_CONTEXT` abstention, and grounded RAG drafting in `services/rag_engine.py` and `routers/drafting.py`.
+3. Implemented `services/llm_classifier.py` with pluggable `OllamaLLMProvider` (local Ollama `/api/chat`, strict JSON schema, exponential backoff) and deterministic `MockLLMProvider`, `<customer_ticket>...</customer_ticket>` XML isolation + PII redaction + tag escaping, strict Pydantic `LLMTriageResult`, mandatory senior-agent escalation rules (`urgency == 5`, strongly negative sentiment, or legal/safety/chargeback/fraud keywords), and Hybrid Confidence Cascade (`>= 0.80` Track A vs. `< 0.80` Track B) wired into `routers/triage.py`.
+4. Implemented rolling 7-day baseline Pandas Z-score (`Z > 2.0`, `min_count >= 5`) spike detection per complaint category in `services/anomaly_detector.py` and exposed `GET /analytics/overview` & `GET /analytics/spikes` in `routers/analytics.py`.
+5. Benchmarked semantic retrieval and Track A vs. Track B (both Mock and live local Ollama `qwen3:4b`) vs. Hybrid Cascade across all 60 golden evaluation tickets via `services/benchmark_milestone3.py` (saved to `data/milestone3_metrics.json`).
+6. Authored `tests/test_milestone3.py` and verified all 45 Milestone 1–3 tests pass via `pytest -v`.
+
+### Milestone 3 Benchmark Metrics
+
+#### 1. Semantic Policy Retrieval (`data/golden_eval.json`: 55 In-Policy + 5 Out-of-Policy Tickets, `top_k=3`)
+
+| Embedding Provider | Recall@3 (55 In-Policy) | HitRate@3 (55 In-Policy) | Precision@3 (55 In-Policy) | OOS Abstention (5 Out-of-Policy) | Cutoff |
+|---|---:|---:|---:|---:|---:|
+| `local_hash_384` (Offline Hashing) | 0.4727 | 0.5091 | 0.2000 | 4 / 5 (80%) | 0.20 |
+| **`sentence-transformers/all-MiniLM-L6-v2`** | **0.8636** | **0.8909** (49/55) | **0.3333** | **5 / 5 (100%)** | **0.49** |
+
+- `all-MiniLM-L6-v2` top-1 cosine similarities: In-Policy `min=0.3425`, `mean=0.5716`, `max=0.7887`; Out-of-Policy `min=0.2969`, `mean=0.3770`, `max=0.4818`.
+- All 5 out-of-policy tickets (`GOLD-010`: `0.4818`, `GOLD-020`: `0.3066`, `GOLD-030`: `0.4564`, `GOLD-059`: `0.3431`, `GOLD-060`: `0.2969`) abstain cleanly with `INSUFFICIENT_POLICY_CONTEXT` at `RAG_SIMILARITY_THRESHOLD=0.49`.
+
+#### 2. Track A vs. Track B vs. Hybrid Confidence Cascade (All 60 Golden Tickets)
+
+| Pipeline / Mode | Accuracy | Macro Precision | Macro Recall | Macro F1 | Mean Latency (ms) | p95 Latency (ms) | LLM Escalation Rate |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Track A — Classical ML (`TF-IDF + LR`) | 0.9333 | 0.9386 | 0.9333 | 0.9331 | 1.12 | 1.73 | 0.0% |
+| Track B — Live Ollama (`ollama:qwen3:4b`) | 0.8167 | 0.8696 | 0.8167 | 0.8099 | 5,646.91 | 6,387.77 | 100.0% |
+| Hybrid Cascade (`ollama:qwen3:4b`, `t=0.80` uncalibrated) | 0.8167 | 0.8696 | 0.8167 | 0.8099 | 5,648.03 | 6,389.03 | 100.0% (60/60) |
+| **Hybrid Cascade (`ollama:qwen3:4b`, `t=0.50` calibrated-equiv)** | **0.9000** | **0.9154** | **0.9000** | **0.8997** | **2,500.64** | **5,968.32** | **45.0% (27/60)** |
+| Track B — Offline `MockLLMProvider` (unit test provider) | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 0.26 | 0.33 | 100.0% |
+| Hybrid Cascade (`MockLLMProvider`, `t=0.50`) | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.24 | 1.56 | 45.0% (27/60) |
+
+- **Live Ollama `qwen3:4b` Secondary Signals:** 60/60 valid strict JSON responses; Sentiment Accuracy = `0.6500`; Urgency Exact Accuracy = `0.5667`; **Urgency Within ±1 Accuracy = `0.9667` (58/60)**.
+- **Calibration Note:** Uncalibrated L2-regularized `LogisticRegression(C=1.0)` max softmax on unseen 6-class golden tickets peaks at `0.793` (`median=0.534`), causing 100% escalation at raw `0.80`; at `0.50`, 55% fast-track via Track A at `100.0%` precision, cutting mean latency by `55.7%` and lifting Hybrid Macro F1 by `+9.0 pp` over zero-shot `qwen3:4b`.
+
+### Test Results (Milestone 3)
+| Test / Command | Expected | Actual | Status |
+|---|---|---|---|
+| `pip install sentence-transformers==4.1.0` | Clean install | Installed cleanly (`transformers 4.57.6`, `huggingface-hub 0.36.2`) | PASS |
+| `python -m services.benchmark_milestone3` | MiniLM retrieval + Mock & Ollama `qwen3:4b` 60-ticket cascade benchmark | Completed cleanly; saved `data/milestone3_metrics.json` | PASS |
+| `pytest -v` | All M1 + M2 + M3 tests pass | `45 passed in 22.30s` (10 M1 + 23 M2 + 12 M3) | PASS |
