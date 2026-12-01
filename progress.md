@@ -1,0 +1,80 @@
+﻿# Progress Log
+
+## Session: 2026-12-01
+
+### Current Status
+- **Phase:** Phase 1 — Milestone 1 (Foundation, Synthetic Data, Policy Corpus & Classical ML Baseline)
+- **Started:** 2026-12-01
+- **Completed:** 2026-12-01
+- **Status:** Complete — Stopped for user review before starting Milestone 2
+
+### Actions Taken
+1. Read `docs/AI Customer Support Intelligence System - Implementation Plan.pdf` (6 pages) in full and extracted all 6 milestones, DB schema, endpoints, evaluation metrics, and security guardrails into `task_plan.md` and `findings.md`.
+2. Scaffolded modular root directory layout: `app/`, `services/`, `routers/`, `models/`, `data/`, `data/policies/`, `tests/`, `notebooks/`, plus pinned `requirements.txt`, safe `.env.example`, and `pytest.ini`.
+3. Authored 18 e-commerce policy markdown files under `data/policies/` containing 53 unique `[POL-XXX-NN]` self-contained `##` clauses across all 6 support domains with deliberate edge cases.
+4. Authored locked 60-ticket hand-crafted golden evaluation dataset under `data/golden_eval.json` (10 tickets per category, 100% referential integrity to policy codes, 5 deliberate `insufficient_context: true` out-of-policy cases, and Urgency 5 escalation cases).
+5. Generated deterministic 1,500-ticket synthetic training/test dataset (`data/tickets_synthetic.csv`, 250 per class, zero overlap with `golden_eval.json`) via `services/data_generator.py`.
+6. Built and benchmarked `BaselineTicketClassifier` (`TfidfVectorizer(ngram_range=(1, 2), max_features=10000, sublinear_tf=True)` + `LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced", random_state=42)`) via `services/ml_classifier.py` and `services/train_baseline.py`, serializing artifact to `models/baseline_tfidf_lr.joblib` (gitignored) and metrics to `data/baseline_metrics.json`.
+7. Implemented and ran `tests/test_milestone1.py` (10 tests passed in 1.52s).
+
+### Baseline Benchmark Metrics (Milestone 1)
+
+#### 1. Primary Stratified 80/20 Split (`data/tickets_synthetic.csv`: 1,200 train / 300 test)
+- **Accuracy:** `1.0000` | **Macro Precision:** `1.0000` | **Macro Recall:** `1.0000` | **Macro F1:** `1.0000`
+- **Single-Ticket Inference Latency:** mean `0.453 ms`, p50 `0.441 ms`, p95 `0.551 ms` (target: `< 2.0 ms`)
+- _Note:_ Perfect score on the synthetic split reflects shared compositional phrasing pools; out-of-sample generalization on the unseen hand-crafted golden set below is the primary unbiased baseline indicator.
+
+| True \ Pred | Refund | Delivery | Payment | Damaged | Order | Account |
+|---|---:|---:|---:|---:|---:|---:|
+| Refund Request | 50 | 0 | 0 | 0 | 0 | 0 |
+| Delivery Delay | 0 | 50 | 0 | 0 | 0 | 0 |
+| Payment Failure | 0 | 0 | 50 | 0 | 0 | 0 |
+| Damaged Product | 0 | 0 | 0 | 50 | 0 | 0 |
+| Order Cancellation | 0 | 0 | 0 | 0 | 50 | 0 |
+| Account / Other | 0 | 0 | 0 | 0 | 0 | 50 |
+
+#### 2. Out-of-Sample Evaluation on Locked 60-Ticket Golden Set (`data/golden_eval.json`, Zero Leakage)
+- **Accuracy:** `0.9333` (56 / 60) | **Macro Precision:** `0.9386` | **Macro Recall:** `0.9333` | **Macro F1:** `0.9331`
+- **Single-Ticket Inference Latency:** mean `0.442 ms`, p50 `0.440 ms`, p95 `0.487 ms`
+
+| Category | Precision | Recall | F1-Score | Support |
+|---|---:|---:|---:|---:|
+| Refund Request | 0.8333 | 1.0000 | 0.9091 | 10 |
+| Delivery Delay | 1.0000 | 0.9000 | 0.9474 | 10 |
+| Payment Failure | 1.0000 | 0.9000 | 0.9474 | 10 |
+| Damaged Product | 0.9091 | 1.0000 | 0.9524 | 10 |
+| Order Cancellation | 1.0000 | 1.0000 | 1.0000 | 10 |
+| Account / Other | 0.8889 | 0.8000 | 0.8421 | 10 |
+| **Macro Avg** | **0.9386** | **0.9333** | **0.9331** | **60** |
+
+| True \ Pred | Refund | Delivery | Payment | Damaged | Order | Account |
+|---|---:|---:|---:|---:|---:|---:|
+| Refund Request | 10 | 0 | 0 | 0 | 0 | 0 |
+| Delivery Delay | 0 | 9 | 0 | 1 | 0 | 0 |
+| Payment Failure | 0 | 0 | 9 | 0 | 0 | 1 |
+| Damaged Product | 0 | 0 | 0 | 10 | 0 | 0 |
+| Order Cancellation | 0 | 0 | 0 | 0 | 10 | 0 |
+| Account / Other | 2 | 0 | 0 | 0 | 0 | 8 |
+
+- **Golden Set Error Mode Analysis (4 / 60 misclassified — all low confidence `< 0.30`, confirming cascade viability):**
+  - `GOLD-016` (true: `Delivery Delay`, pred: `Damaged Product`, conf: `0.291`) — split shipment missing 2 of 4 items overlaps lexically with missing-component damage.
+  - `GOLD-028` (true: `Payment Failure`, pred: `Account / Other`, conf: `0.250`) — unauthorized account order overlaps with account security terminology.
+  - `GOLD-059` (true: `Account / Other`, pred: `Refund Request`, conf: `0.229`) — out-of-policy laptop trade-in query (`insufficient_context: true`).
+  - `GOLD-060` (true: `Account / Other`, pred: `Refund Request`, conf: `0.237`) — out-of-policy retail showroom/tailoring query (`insufficient_context: true`).
+
+#### 3. Direct Stratified 70/30 Split on `data/golden_eval.json` Alone (42 Train / 18 Test — Small-Sample Reference)
+- **Accuracy:** `0.6111` | **Macro Precision:** `0.6667` | **Macro Recall:** `0.6111` | **Macro F1:** `0.6071`
+- **Single-Ticket Inference Latency:** mean `0.418 ms`, p50 `0.396 ms`, p95 `0.512 ms`
+
+### Test Results
+| Test / Command | Expected | Actual | Status |
+|---|---|---|---|
+| `powershell -ExecutionPolicy Bypass -File ".../check-complete.ps1" -Validate -PlanFile task_plan.md` | Plan format valid | `Plan format valid (6 phases).` | PASS |
+| `python -m services.data_generator` | 1,500 synthetic tickets | `Generated 1500 synthetic tickets at data\tickets_synthetic.csv` | PASS |
+| `python -m services.train_baseline` | Model saved + benchmark logged | `models/baseline_tfidf_lr.joblib` & `data/baseline_metrics.json` created; Golden OOS Macro F1 `0.9331`, latency `0.442 ms` | PASS |
+| `pytest -v` | All Milestone 1 tests pass | `10 passed in 1.52s` | PASS |
+
+### Errors
+| Error | Resolution |
+|---|---|
+| PowerShell double-quote escaping error during initial inline package check | Switched to PowerShell here-string piped into `python -`. |

@@ -1,0 +1,79 @@
+﻿# Task Plan: AI Customer Support Intelligence System
+
+## Goal
+Build an auditable e-commerce customer support decision-support platform featuring dual-track ticket triage (TF-IDF + Logistic Regression vs. structured LLM), pgvector policy RAG with strict citation enforcement, anomaly spike detection, and a human-in-the-loop review workspace.
+
+## Next Step
+Await user review of Milestone 1 deliverables and baseline metrics before starting Phase 2 (Milestone 2: PostgreSQL + pgvector Infrastructure & FastAPI Ingestion API).
+
+## Current Phase
+Phase 2
+
+## Security & Governance Guardrails (All Milestones)
+- **Zero Secrets in Repo**: Never commit `.env`, `env/secrets.json`, `*.pem`, `*.key`, or real API keys (enforced by `.gitignore` and `.githooks/pre-commit`). Only `.env.example` with safe placeholder values may be committed.
+- **Input Sanitization & PII Hygiene**: Strip HTML/script artifacts and scrub raw PII patterns during ticket ingestion (`POST /api/tickets` and CSV batch upload); validate all request/CSV payloads strictly via Pydantic/Pandas schemas.
+- **Prompt-Injection Defense**: Delimit untrusted customer ticket text and external policy content strictly as data in LLM triage and RAG drafting prompts; enforce Pydantic JSON output schemas.
+- **Zero-Hallucination Citation Enforcement**: Every `[POL-XXX-NN]` tag in a generated draft MUST match a retrieved `policy_chunks` ID via programmatic regex validation; return `insufficient_context: true` when no policy covers the complaint.
+- **Mandatory Human-in-the-Loop**: Drafts are never auto-sent to customers; every dispatch requires an explicit `approved` or `edited` record in `agent_reviews` with logged dwell time and edit distance.
+- **Honest KPI Labeling**: Time-saved metrics must carry the exact label `"Estimated Time Saved (Benchmark Simulation vs. 4.0-min Manual Baseline — Pending Live Production Study)"`.
+
+## Phases
+
+### Phase 1: Milestone 1 — Foundation, Synthetic Data, Policy Corpus & Classical ML Baseline
+- [x] Scaffold modular directory layout (`app/`, `services/`, `routers/`, `models/`, `data/`, `tests/`, `notebooks/`), `requirements.txt`, and `.env.example`
+- [x] Author 18 realistic e-commerce policy markdown documents under `data/policies/` covering Returns/Refunds, Damaged-in-Transit Claims, Carrier Shipping SLAs, Payment Failures/Duplicate Charges, Pre-Shipment Cancellations, and Account/Other with deliberate edge cases and unique `[POL-XXX-NN]` clause headers
+- [x] Create locked 60-ticket manually labeled golden evaluation dataset under `data/golden_eval.json` (balanced across 6 categories, with ground-truth category, sentiment, urgency, policy clause IDs, and `insufficient_context` edge cases)
+- [x] Generate reproducible 1,500-ticket synthetic training/test dataset (`data/tickets_synthetic.csv`) for leak-free stratified evaluation
+- [x] Build TF-IDF (`ngram_range=(1, 2)`, `max_features=10000`, `sublinear_tf=True`) + class-balanced Logistic Regression (`C=1.0`, `max_iter=1000`) pipeline in `services/ml_classifier.py` with `.joblib` serialization under `models/`
+- [x] Benchmark classifier on stratified 80/20 split (plus out-of-sample evaluation on `data/golden_eval.json`), logging per-class/macro Precision, Recall, F1-score, 6x6 confusion matrix, and inference latency (ms)
+- [x] Write and run `pytest` Milestone 1 verification suite, log exact metrics and commands in `progress.md`, and STOP for user review before Milestone 2
+- **Verification Gate**: All Milestone 1 `pytest` checks pass (`10 passed in 1.52s`); 18 valid policy markdown docs with 53 unique `[POL-XXX-NN]` IDs; 60-ticket valid `data/golden_eval.json`; baseline Precision/Recall/F1, confusion matrix, and latency (`0.442 ms` mean) logged in `progress.md`.
+- **Status:** complete
+
+### Phase 2: Milestone 2 — PostgreSQL (pgvector) Infrastructure & FastAPI Ingestion API
+- [ ] Add `docker-compose.yml` with `pgvector/pgvector:pg16` and SQLAlchemy async DB setup (`app/database.py`, `app/models.py`) covering `tickets`, `predictions`, `policy_chunks`, `draft_responses`, and `agent_reviews`
+- [ ] Implement FastAPI endpoints `POST /api/tickets`, `POST /api/tickets/upload` (Pandas CSV validation, HTML/PII stripping, deduplication), and `GET /api/tickets` (filterable by `status`, `category`, `urgency`, `model_disagreement`)
+- [ ] Integrate serialized TF-IDF + LR model into ticket ingestion to persist live ML predictions and latency metrics
+- **Verification Gate**: PostgreSQL + pgvector boots and schema migrates cleanly; CSV batch upload processes 200 tickets with persisted ML predictions and latency metrics; API tests pass via `pytest`.
+- **Status:** pending
+
+### Phase 3: Milestone 3 — Structured LLM Triage, Hybrid Cascade & Anomaly Spike Engine
+- [ ] Implement `services/llm_classifier.py` with strict Pydantic JSON schema validation (`category`, `sentiment`, `urgency` 1–5, order entities) and exponential-backoff retry logic
+- [ ] Implement Hybrid Confidence Cascade (`ml_confidence >= 0.80` and non-critical urgency fast-tracked via ML; low-confidence or high-urgency escalated to LLM)
+- [ ] Implement rolling 14-day Pandas Z-score anomaly spike detection (`Z > 2.0` and `count >= 5`) in `services/anomaly_detector.py` and expose via `GET /api/analytics/overview`
+- **Verification Gate**: Side-by-side ML vs. LLM predictions persisted for all test tickets; synthetic spike test triggers alert only when `Z > 2.0` and `count >= 5`; `pytest` suite passes.
+- **Status:** pending
+
+### Phase 4: Milestone 4 — Policy RAG Indexer & Citation-Enforced Grounded Drafting
+- [ ] Implement policy markdown ingestion and `##`-header clause chunking into `policy_chunks` with vector embeddings (`all-MiniLM-L6-v2` or embedding API) and HNSW/IVFFlat index
+- [ ] Implement top-3 cosine similarity (`<=>`) retrieval in `services/rag_engine.py` and grounded draft generation with inline `[POL-XXX-NN]` citations
+- [ ] Enforce programmatic regex citation verification against retrieved chunk IDs and structured `insufficient_context: true` abstention
+- [ ] Expose `routers/policies.py` and `routers/drafting.py` endpoints
+- **Verification Gate**: Zero hallucinated `[POL-XXX-NN]` policy IDs across all golden evaluation tickets; `insufficient_context` correctly triggered on out-of-policy queries; Retrieval Recall@3 measured and logged.
+- **Status:** pending
+
+### Phase 5: Milestone 5 — Human-in-the-Loop Agent Workspace & Operations Analytics Dashboard
+- [ ] Implement `POST /api/tickets/{id}/review` (`routers/reviews.py`) recording `decision` (`approved`/`edited`/`rejected`), `final_text`, Levenshtein `edit_distance_ratio`, `review_seconds`, and `agent_notes`
+- [ ] Build two-view UI (Streamlit or React): View 1 Agent Triage Queue (urgency badges, ML vs. LLM tag comparison, retrieved policy snippets, editable draft box, Approve/Edit/Reject actions with dwell-time tracking)
+- [ ] Build View 2 Operations Analytics Dashboard (category volume trends, Z-score spike alerts, side-by-side 6x6 confusion matrix, approval/edit rates, and explicitly labeled Estimated Time Saved KPI)
+- **Verification Gate**: End-to-end human review flow persists edit distance and dwell time; both UI views render live API data without errors; KPI carries required benchmark simulation disclaimer.
+- **Status:** pending
+
+### Phase 6: Milestone 6 — Automated Evaluation Benchmark, Hardening & Documentation
+- [ ] Implement automated evaluation harness (`services/evaluation.py` & `run_benchmark.py`) across the locked golden evaluation set exporting ML vs. LLM Precision/Recall/F1, 6x6 confusion matrices, latency, estimated cost per 1,000 tickets, Retrieval Precision@3/Recall@3, citation correctness, faithfulness audit table, and simulated time-saved calculation
+- [ ] Serve benchmark artifacts via `GET /api/analytics/evaluation`
+- [ ] Run full regression suite, security/secret hygiene audit, and write comprehensive `README.md` with architecture diagram and setup instructions
+- **Verification Gate**: Full `pytest` suite and benchmark script pass cleanly; 100% programmatic citation validity; `README.md` accurately documents reproducible setup and verified metrics.
+- **Status:** pending
+
+## Decisions Made
+| Decision | Rationale |
+|----------|-----------|
+| Root-level modular layout (`app/`, `services/`, `routers/`, `models/`, `data/`, `tests/`, `notebooks/`) | Matches Milestone 1 user prompt and `.gitignore` (`models/*.joblib`, `models/*.pkl`). |
+| 18 markdown policy docs (`data/policies/`) + 60-ticket locked `data/golden_eval.json` + 1,500-ticket `data/tickets_synthetic.csv` | Satisfies both Milestone 1 prompt (15–20 policies, 60-ticket golden set) and PDF plan (1,500-ticket corpus, leak-free golden benchmark). |
+| Keep Milestone 1 runnable with currently installed Python packages (no unapproved `pip install`) | `scikit-learn 1.6.1`, `pandas 2.2.3`, `numpy 2.1.3`, `joblib 1.4.2`, `pydantic 2.10.3`, `pytest 8.3.4` are already installed; FastAPI/pgvector packages are pinned in `requirements.txt` for Milestone 2. |
+
+## Errors Encountered
+| Error | Attempt | Resolution |
+|-------|---------|------------|
+| PowerShell double-quote escaping error in inline Python probe | 1 | Used PowerShell here-string piped to `python -`. |

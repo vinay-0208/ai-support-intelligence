@@ -1,0 +1,76 @@
+"""Application settings and canonical domain constants."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Tuple
+
+from pydantic import BaseModel, Field
+
+TICKET_CATEGORIES: Tuple[str, ...] = (
+    "Refund Request",
+    "Delivery Delay",
+    "Payment Failure",
+    "Damaged Product",
+    "Order Cancellation",
+    "Account / Other",
+)
+
+SENTIMENT_LABELS: Tuple[str, ...] = ("Negative", "Neutral", "Positive")
+
+POLICY_CODE_PATTERN = r"\[POL-[A-Z]{2,4}-\d{2}\]"
+
+ESTIMATED_TIME_SAVED_LABEL = (
+    "Estimated Time Saved (Benchmark Simulation vs. 4.0-min Manual Baseline — "
+    "Pending Live Production Study)"
+)
+
+
+class Settings(BaseModel):
+    """Typed environment settings with safe local defaults."""
+
+    app_env: str = Field(default_factory=lambda: os.getenv("APP_ENV", "development"))
+    app_host: str = Field(default_factory=lambda: os.getenv("APP_HOST", "0.0.0.0"))
+    app_port: int = Field(default_factory=lambda: int(os.getenv("APP_PORT", "8000")))
+    log_level: str = Field(default_factory=lambda: os.getenv("LOG_LEVEL", "INFO"))
+
+    database_url: str = Field(
+        default_factory=lambda: os.getenv(
+            "DATABASE_URL",
+            "postgresql+psycopg://support_user:CHANGE_ME_LOCAL_ONLY@localhost:5432/support_intelligence",
+        )
+    )
+
+    ml_model_path: Path = Field(
+        default_factory=lambda: Path(os.getenv("ML_MODEL_PATH", "models/baseline_tfidf_lr.joblib"))
+    )
+    ml_confidence_threshold: float = Field(
+        default_factory=lambda: float(os.getenv("ML_CONFIDENCE_THRESHOLD", "0.80"))
+    )
+
+    policies_dir: Path = Field(
+        default_factory=lambda: Path(os.getenv("POLICIES_DIR", "data/policies"))
+    )
+    golden_eval_path: Path = Field(
+        default_factory=lambda: Path(os.getenv("GOLDEN_EVAL_PATH", "data/golden_eval.json"))
+    )
+    rag_top_k: int = Field(default_factory=lambda: int(os.getenv("RAG_TOP_K", "3")))
+
+    anomaly_window_days: int = Field(
+        default_factory=lambda: int(os.getenv("ANOMALY_WINDOW_DAYS", "14"))
+    )
+    anomaly_zscore_threshold: float = Field(
+        default_factory=lambda: float(os.getenv("ANOMALY_ZSCORE_THRESHOLD", "2.0"))
+    )
+    anomaly_min_count: int = Field(
+        default_factory=lambda: int(os.getenv("ANOMALY_MIN_COUNT", "5"))
+    )
+    manual_baseline_seconds: int = Field(
+        default_factory=lambda: int(os.getenv("MANUAL_BASELINE_SECONDS", "240"))
+    )
+
+
+def get_settings() -> Settings:
+    """Return an instantiated Settings object."""
+    return Settings()
