@@ -1,0 +1,391 @@
+{
+  "generated_at": "2026-12-01T06:31:25.331533+00:00",
+  "golden_eval_count": 60,
+  "triage_comparison": {
+    "cascade_threshold": 0.8,
+    "track_a_calibrated_ml": {
+      "accuracy": 0.9333,
+      "macro_precision": 0.9386,
+      "macro_recall": 0.9333,
+      "macro_f1": 0.9331,
+      "mean_latency_ms": 1.16,
+      "p95_latency_ms": 2.63,
+      "ece": 0.1117,
+      "uncalibrated_ece": 0.4543,
+      "calibration_temperature": 0.35,
+      "fast_tracked_count": 42,
+      "fast_tracked_rate": 0.7,
+      "fast_tracked_precision": 1.0,
+      "confusion_matrix": [
+        [
+          10,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          9,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          9,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          10,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          10,
+          0
+        ],
+        [
+          2,
+          0,
+          0,
+          0,
+          0,
+          8
+        ]
+      ]
+    },
+    "track_b_offline_mock": {
+      "provider": "mock",
+      "accuracy": 1.0,
+      "macro_precision": 1.0,
+      "macro_recall": 1.0,
+      "macro_f1": 1.0,
+      "mean_latency_ms": 0.31,
+      "p95_latency_ms": 0.44
+    },
+    "hybrid_cascade_offline_mock": {
+      "escalated_to_llm_count": 18,
+      "escalated_to_llm_rate": 0.3,
+      "accuracy": 1.0,
+      "macro_precision": 1.0,
+      "macro_recall": 1.0,
+      "macro_f1": 1.0,
+      "mean_latency_ms": 1.24,
+      "p95_latency_ms": 2.96
+    },
+    "track_b_live_ollama_reference": {
+      "provider": "ollama:qwen3:4b",
+      "accuracy": 0.8167,
+      "macro_precision": 0.8696,
+      "macro_recall": 0.8167,
+      "macro_f1": 0.8099,
+      "mean_latency_ms": 5646.91,
+      "p95_latency_ms": 6387.77,
+      "sentiment_accuracy": 0.65,
+      "urgency_exact_accuracy": 0.5667,
+      "urgency_within_1_accuracy": 0.9667
+    },
+    "hybrid_cascade_live_ollama_reference": {
+      "escalated_to_llm_count": 27,
+      "escalated_to_llm_rate": 0.45,
+      "accuracy": 0.9,
+      "macro_precision": 0.9154,
+      "macro_recall": 0.9,
+      "macro_f1": 0.8997,
+      "mean_latency_ms": 2500.64,
+      "p95_latency_ms": 5968.32
+    }
+  },
+  "rag_retrieval": {
+    "provider": "sentence-transformers/all-MiniLM-L6-v2",
+    "top_k": 3,
+    "similarity_threshold": 0.49,
+    "in_policy_count": 55,
+    "recall_at_k": 0.8636,
+    "hit_rate_at_k": 0.8909,
+    "precision_at_k": 0.3333,
+    "in_policy_top1_sim": {
+      "min": 0.3425,
+      "mean": 0.5716,
+      "max": 0.7887
+    },
+    "in_policy_false_abstentions": 8,
+    "in_policy_misses": [
+      {
+        "ticket_id": "GOLD-003",
+        "expected": [
+          "POL-RET-04",
+          "POL-RET-05"
+        ],
+        "retrieved": [
+          "POL-RET-01",
+          "POL-RET-10",
+          "POL-CAN-03"
+        ],
+        "top1_similarity": 0.4585
+      },
+      {
+        "ticket_id": "GOLD-005",
+        "expected": [
+          "POL-ACC-06",
+          "POL-RET-07"
+        ],
+        "retrieved": [
+          "POL-SHP-11",
+          "POL-RET-01",
+          "POL-RET-03"
+        ],
+        "top1_similarity": 0.6109
+      },
+      {
+        "ticket_id": "GOLD-031",
+        "expected": [
+          "POL-DMG-01",
+          "POL-DMG-02"
+        ],
+        "retrieved": [
+          "POL-DMG-09",
+          "POL-DMG-07",
+          "POL-DMG-06"
+        ],
+        "top1_similarity": 0.5093
+      },
+      {
+        "ticket_id": "GOLD-035",
+        "expected": [
+          "POL-DMG-02",
+          "POL-DMG-06"
+        ],
+        "retrieved": [
+          "POL-DMG-09",
+          "POL-DMG-05",
+          "POL-DMG-07"
+        ],
+        "top1_similarity": 0.4991
+      },
+      {
+        "ticket_id": "GOLD-039",
+        "expected": [
+          "POL-DMG-03"
+        ],
+        "retrieved": [
+          "POL-DMG-09",
+          "POL-DMG-06",
+          "POL-DMG-05"
+        ],
+        "top1_similarity": 0.4514
+      },
+      {
+        "ticket_id": "GOLD-057",
+        "expected": [
+          "POL-ACC-06",
+          "POL-RET-04"
+        ],
+        "retrieved": [
+          "POL-RET-01",
+          "POL-SHP-11",
+          "POL-SHP-02"
+        ],
+        "top1_similarity": 0.6672
+      }
+    ],
+    "out_of_policy_count": 5,
+    "out_of_policy_abstained": 5,
+    "out_of_policy_specificity": 1.0,
+    "out_of_policy_top1_sim": {
+      "min": 0.2969,
+      "mean": 0.377,
+      "max": 0.4818
+    },
+    "out_of_policy_details": [
+      {
+        "ticket_id": "GOLD-010",
+        "top1_policy": "POL-SHP-11",
+        "top1_similarity": 0.4818,
+        "abstained": true
+      },
+      {
+        "ticket_id": "GOLD-020",
+        "top1_policy": "POL-SHP-07",
+        "top1_similarity": 0.3066,
+        "abstained": true
+      },
+      {
+        "ticket_id": "GOLD-030",
+        "top1_policy": "POL-PAY-08",
+        "top1_similarity": 0.4564,
+        "abstained": true
+      },
+      {
+        "ticket_id": "GOLD-059",
+        "top1_policy": "POL-PAY-09",
+        "top1_similarity": 0.3431,
+        "abstained": true
+      },
+      {
+        "ticket_id": "GOLD-060",
+        "top1_policy": "POL-RET-08",
+        "top1_similarity": 0.2969,
+        "abstained": true
+      }
+    ]
+  },
+  "citation_and_escalation_audit": {
+    "total_tickets_audited": 60,
+    "grounded_draft_count": 43,
+    "insufficient_context_count": 17,
+    "out_of_policy_total": 5,
+    "out_of_policy_abstained": 5,
+    "out_of_policy_abstention_rate": 1.0,
+    "total_cited_policy_tags": 87,
+    "hallucinated_citation_count": 0,
+    "citation_validity_rate": 1.0,
+    "senior_review_flagged_count": 26,
+    "urgency_5_total": 5,
+    "urgency_5_flagged_count": 5,
+    "urgency_5_escalation_recall": 1.0,
+    "sample_audit_rows": [
+      {
+        "ticket_id": "GOLD-001",
+        "category": "Refund Request",
+        "ground_truth_oos": false,
+        "draft_status": "GROUNDED_DRAFT",
+        "max_similarity": 0.5717,
+        "cited_policy_codes": [
+          "POL-RET-01",
+          "POL-DMG-05"
+        ],
+        "hallucinated_codes": [],
+        "requires_senior_review": false,
+        "escalation_reasons": []
+      },
+      {
+        "ticket_id": "GOLD-002",
+        "category": "Refund Request",
+        "ground_truth_oos": false,
+        "draft_status": "GROUNDED_DRAFT",
+        "max_similarity": 0.5866,
+        "cited_policy_codes": [
+          "POL-RET-01",
+          "POL-RET-09"
+        ],
+        "hallucinated_codes": [],
+        "requires_senior_review": false,
+        "escalation_reasons": []
+      },
+      {
+        "ticket_id": "GOLD-003",
+        "category": "Refund Request",
+        "ground_truth_oos": false,
+        "draft_status": "INSUFFICIENT_POLICY_CONTEXT",
+        "max_similarity": 0.4585,
+        "cited_policy_codes": [],
+        "hallucinated_codes": [],
+        "requires_senior_review": true,
+        "escalation_reasons": []
+      },
+      {
+        "ticket_id": "GOLD-004",
+        "category": "Refund Request",
+        "ground_truth_oos": false,
+        "draft_status": "GROUNDED_DRAFT",
+        "max_similarity": 0.5466,
+        "cited_policy_codes": [
+          "POL-RET-02",
+          "POL-RET-01"
+        ],
+        "hallucinated_codes": [],
+        "requires_senior_review": false,
+        "escalation_reasons": []
+      },
+      {
+        "ticket_id": "GOLD-005",
+        "category": "Refund Request",
+        "ground_truth_oos": false,
+        "draft_status": "GROUNDED_DRAFT",
+        "max_similarity": 0.6109,
+        "cited_policy_codes": [
+          "POL-SHP-11",
+          "POL-RET-01"
+        ],
+        "hallucinated_codes": [],
+        "requires_senior_review": false,
+        "escalation_reasons": []
+      },
+      {
+        "ticket_id": "GOLD-006",
+        "category": "Refund Request",
+        "ground_truth_oos": false,
+        "draft_status": "INSUFFICIENT_POLICY_CONTEXT",
+        "max_similarity": 0.4688,
+        "cited_policy_codes": [],
+        "hallucinated_codes": [],
+        "requires_senior_review": true,
+        "escalation_reasons": []
+      },
+      {
+        "ticket_id": "GOLD-007",
+        "category": "Refund Request",
+        "ground_truth_oos": false,
+        "draft_status": "GROUNDED_DRAFT",
+        "max_similarity": 0.6481,
+        "cited_policy_codes": [
+          "POL-RET-12",
+          "POL-RET-01"
+        ],
+        "hallucinated_codes": [],
+        "requires_senior_review": false,
+        "escalation_reasons": []
+      },
+      {
+        "ticket_id": "GOLD-008",
+        "category": "Refund Request",
+        "ground_truth_oos": false,
+        "draft_status": "GROUNDED_DRAFT",
+        "max_similarity": 0.621,
+        "cited_policy_codes": [
+          "POL-RET-11",
+          "POL-RET-10"
+        ],
+        "hallucinated_codes": [],
+        "requires_senior_review": false,
+        "escalation_reasons": []
+      },
+      {
+        "ticket_id": "GOLD-009",
+        "category": "Refund Request",
+        "ground_truth_oos": false,
+        "draft_status": "INSUFFICIENT_POLICY_CONTEXT",
+        "max_similarity": 0.4325,
+        "cited_policy_codes": [],
+        "hallucinated_codes": [],
+        "requires_senior_review": true,
+        "escalation_reasons": []
+      },
+      {
+        "ticket_id": "GOLD-010",
+        "category": "Refund Request",
+        "ground_truth_oos": true,
+        "draft_status": "INSUFFICIENT_POLICY_CONTEXT",
+        "max_similarity": 0.4818,
+        "cited_policy_codes": [],
+        "hallucinated_codes": [],
+        "requires_senior_review": true,
+        "escalation_reasons": []
+      }
+    ]
+  }
+}

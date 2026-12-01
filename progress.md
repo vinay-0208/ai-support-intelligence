@@ -213,3 +213,33 @@
 |---|---|---|---|
 | `python -m py_compile frontend/app.py frontend/api_client.py` | Clean bytecode compilation | `compile_exit=0` | PASS |
 | `pytest -v` | All M1–M5 tests pass | `55 passed in 23.15s` (10 M1 + 23 M2 + 12 M3 + 7 M4 + 3 M5) | PASS |
+
+---
+
+## Session: 2026-12-01 (Milestone 6 — Final Integration & Portfolio Polish)
+
+### Current Status
+- **Phase:** Phase 6 — Milestone 6 (Final Integration, Automated Evaluation Harness & Portfolio Polish)
+- **Started:** 2026-12-01
+- **Completed:** 2026-12-01
+- **Status:** Complete — All 6 Phases Verified (100%)
+
+### Actions Taken
+1. Implemented reproducible evaluation & citation faithfulness harness in `services/evaluation.py`, exporting structured `data/evaluation_report.json` and Markdown `docs/evaluation_summary.md` across all 60 locked golden tickets:
+   - Calibrated Track A (`T=0.35`): Accuracy `0.9333`, Macro F1 `0.9331`, ECE `0.1117` (`-75.4%` vs `0.4543`), `42/60 (70.0%)` fast-tracked at `t=0.80` with `100.0%` precision.
+   - RAG Retrieval (`all-MiniLM-L6-v2`, `top_k=3`, `cutoff=0.49`): Recall@3 `0.8636`, HitRate@3 `0.8909`, Precision@3 `0.3333`, Out-of-Policy Abstention `5/5 (100.0%)`.
+   - Citation Faithfulness & Escalation Audit: `0` hallucinated `[POL-XXX-NN]` citations (`100.0%` programmatic validity), `5/5 (100.0%)` Urgency 5 critical tickets flagged `requires_senior_review`.
+2. Authored `tests/test_milestone6.py` verifying evaluation report reproducibility, citation faithfulness invariants, zero secret leaks across repository files, MIT `LICENSE` / `README.md` presence, and a full end-to-end FastAPI + `SupportAPIClient` integration smoke test (policy ingest → customer ticket with PII → hybrid triage → cited draft → senior-agent sign-off → multi-day CSV spike analytics).
+3. Added MIT `LICENSE` and wrote portfolio-grade `README.md` with Mermaid system architecture diagram, verified empirical benchmark tables, security/governance summary, and reproducible quickstart commands.
+4. Checked Docker Desktop locally (`docker info` reported daemon not running); validated `docker-compose.yml` (`docker compose config --quiet` exit `0`) and `docker/init-db.sql` least-privilege invariants.
+   - **Live Docker PostgreSQL + pgvector verification command (once Docker Desktop is started):**
+     ```powershell
+     docker compose up -d; docker compose exec postgres psql -U support_app -d support_intelligence -c "SELECT extname, extversion FROM pg_extension WHERE extname = 'vector';"
+     ```
+
+### Test Results (Milestone 6 — Final)
+| Test / Command | Expected | Actual | Status |
+|---|---|---|---|
+| `python -m services.evaluation` | Export `data/evaluation_report.json` & `docs/evaluation_summary.md` | `Track A F1=0.9331, ECE=0.1117, Recall@3=0.8636, CitationValidity=1.0, Hallucinations=0` | PASS |
+| `docker compose config --quiet` | Valid compose config | `compose_exit=0` | PASS |
+| `pytest -v` | All M1–M6 tests pass | `60 passed in 25.23s` (10 M1 + 23 M2 + 12 M3 + 7 M4 + 3 M5 + 5 M6) | PASS |

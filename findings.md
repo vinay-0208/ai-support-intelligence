@@ -91,6 +91,13 @@
   - Exact normalized Levenshtein edit distance (`0.0–1.0`) cleanly separates `approved_as_is` (`0.0`), `approved_with_edits` (`(0.0, 1.0]`), and `rejected` (`1.0`).
   - `requires_senior_review` tickets (urgency 5, strongly negative sentiment, legal/safety/chargeback/fraud keywords, or `insufficient_context=True` drafts) fail closed with `403 SENIOR_REVIEW_REQUIRED` unless signed off by a `senior_agent` JWT with `senior_signoff=True`.
 
+## Milestone 6 Final Audit Findings
+- **Citation Faithfulness & Escalation Audit (`services/evaluation.py` across all 60 golden tickets)**:
+  - `43` grounded drafts generated + `17` `INSUFFICIENT_POLICY_CONTEXT` abstentions (including `5/5` out-of-policy golden tickets).
+  - **`0` hallucinated `[POL-XXX-NN]` policy citations** (`100.0%` programmatic citation validity).
+  - **`5/5 (100.0%)` Urgency 5 critical tickets** flagged `requires_senior_review` (26 total tickets flagged including all abstentions and legal/chargeback/safety cases).
+- **Docker Environment Note**: Docker Desktop daemon was not running locally during Milestone 6 verification; `docker-compose.yml` validated cleanly via `docker compose config --quiet` (`exit=0`) and `docker/init-db.sql` least-privilege invariants verified via pytest.
+
 ## Resources
 - `docs/AI Customer Support Intelligence System - Implementation Plan.pdf`
 - `.githooks/pre-commit`
