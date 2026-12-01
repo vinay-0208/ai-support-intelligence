@@ -4,10 +4,10 @@
 Build an auditable e-commerce customer support decision-support platform featuring dual-track ticket triage (TF-IDF + Logistic Regression vs. structured LLM), pgvector policy RAG with strict citation enforcement, anomaly spike detection, and a human-in-the-loop review workspace.
 
 ## Next Step
-Await user review of Milestone 4 deliverables, HITL audit/analytics endpoints, and Track A temperature-scaling results before starting Phase 5 (Frontend UI: Agent Triage Queue & Operations Analytics Dashboard).
+Await user review of Milestone 5 deliverables (decoupled Streamlit UI, typed HTTP API client, and 55/55 passing tests) before starting Phase 6 (Milestone 6: Final Integration, Automated Evaluation Harness & Portfolio Polish).
 
 ## Current Phase
-Phase 5
+Phase 6
 
 ## Security & Governance Guardrails (All Milestones)
 - **Zero Secrets in Repo**: Never commit `.env`, `env/secrets.json`, `*.pem`, `*.key`, or real API keys (enforced by `.gitignore` and `.githooks/pre-commit`). Only `.env.example` with safe placeholder values may be committed.
@@ -57,12 +57,13 @@ Phase 5
 - **Verification Gate**: `pytest -v` passes all 52 tests (10 M1 + 23 M2 + 12 M3 + 7 M4) in 21.39s; exact Levenshtein edit-ratio math verified; senior-agent sign-off guardrail verified; Track A temperature scaling (`T=0.35`) cuts golden ECE `0.4543 -> 0.1117` and fast-tracks `42/60 (70%)` at `100%` precision under `threshold=0.80`.
 - **Status:** complete
 
-### Phase 5: Milestone 5 — Human-in-the-Loop Agent Workspace & Operations Analytics Dashboard
-- [ ] Implement `POST /api/tickets/{id}/review` (`routers/reviews.py`) recording `decision` (`approved`/`edited`/`rejected`), `final_text`, Levenshtein `edit_distance_ratio`, `review_seconds`, and `agent_notes`
-- [ ] Build two-view UI (Streamlit or React): View 1 Agent Triage Queue (urgency badges, ML vs. LLM tag comparison, retrieved policy snippets, editable draft box, Approve/Edit/Reject actions with dwell-time tracking)
-- [ ] Build View 2 Operations Analytics Dashboard (category volume trends, Z-score spike alerts, side-by-side 6x6 confusion matrix, approval/edit rates, and explicitly labeled Estimated Time Saved KPI)
-- **Verification Gate**: End-to-end human review flow persists edit distance and dwell time; both UI views render live API data without errors; KPI carries required benchmark simulation disclaimer.
-- **Status:** pending
+### Phase 5: Milestone 5 — Decoupled Streamlit Frontend UI (Customer Portal, HITL Queue & Operations Dashboard)
+- [x] Build typed HTTP API client (`frontend/api_client.py`) communicating exclusively with FastAPI via JWT role tokens (`customer`, `agent`, `senior_agent`) with structured error parsing and demo workspace seeding
+- [x] Build Streamlit operational interface (`frontend/app.py` + `.streamlit/config.toml`) with sidebar Role & Session Switcher, one-click Seed Demo Data & Policies trigger, and three core views: Customer Portal, Agent Triage & HITL Review Queue (Track A vs. Track B badges, `[POL-XXX-NN]` clauses, escalation banners, editable draft with live dwell-time tracking, Approve As-Is / Approve With Edits / Reject), and Operations & Evaluation Dashboard (7-day Z-score spike alerts, HITL rates & weak-policy flags, labeled Estimated Time Saved, ML-vs-LLM-vs-Hybrid benchmarks & 6x6 confusion matrix)
+- [x] Write `tests/test_milestone5.py` testing `frontend/api_client.py` end-to-end against FastAPI (`create_app()`) for role-based access, ticket intake, triage + draft rendering, HITL review submission, and analytics parsing
+- [x] Run `pytest -v` across all milestones, update `task_plan.md` and `progress.md`, and STOP for review before Phase 6 (Final Integration & Portfolio Polish)
+- **Verification Gate**: `pytest -v` passes all 55 tests (10 M1 + 23 M2 + 12 M3 + 7 M4 + 3 M5) in 23.15s; `py_compile` verifies `frontend/app.py` & `frontend/api_client.py` cleanly; AST check confirms zero direct backend DB/service imports in `frontend/`.
+- **Status:** complete
 
 ### Phase 6: Milestone 6 — Automated Evaluation Benchmark, Hardening & Documentation
 - [ ] Implement automated evaluation harness (`services/evaluation.py` & `run_benchmark.py`) across the locked golden evaluation set exporting ML vs. LLM Precision/Recall/F1, 6x6 confusion matrices, latency, estimated cost per 1,000 tickets, Retrieval Precision@3/Recall@3, citation correctness, faithfulness audit table, and simulated time-saved calculation

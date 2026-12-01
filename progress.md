@@ -187,3 +187,29 @@
 |---|---|---|---|
 | `python -m services.train_baseline` | Calibrated model saved + ECE/fast-track metrics logged | `T=0.35`, ECE `0.4543 -> 0.1117`, `42/60 (70%)` fast-tracked at `100%` precision | PASS |
 | `pytest -v` | All M1 + M2 + M3 + M4 tests pass | `52 passed in 21.39s` (10 M1 + 23 M2 + 12 M3 + 7 M4) | PASS |
+
+---
+
+## Session: 2026-12-01 (Milestone 5)
+
+### Current Status
+- **Phase:** Phase 5 — Milestone 5 (Decoupled Streamlit Frontend UI)
+- **Started:** 2026-12-01
+- **Completed:** 2026-12-01
+- **Status:** Complete — Paused for user review before starting Phase 6 (Final Integration & Portfolio Polish)
+
+### Actions Taken
+1. Enriched `TicketResponse` (`app/schemas.py`, `services/ticket_service.py`) with optional Track B fields (`llm_category`, `llm_confidence`, `llm_latency_ms`, `sentiment`, `urgency_score`) so `GET /tickets` surfaces side-by-side Track A vs. Track B badges in a single query while staying 100% backward-compatible.
+2. Built decoupled typed HTTP client (`frontend/api_client.py`) communicating exclusively with FastAPI over `httpx` using JWT role tokens (`customer`, `agent`, `senior_agent`) minted via `issue_demo_jwt`, structured `APIError` parsing over the backend error envelope, and one-click `seed_demo_workspace()` (53 policies + curated 31-ticket multi-day CSV including a Day 8 Delivery Delay spike, chargeback+attorney escalation, and out-of-policy trade-in case).
+3. Built the 3-view Streamlit operations console (`frontend/app.py` + `.streamlit/config.toml`) featuring:
+   - Sidebar **Role & Session Switcher** (`Customer`, `Support Agent`, `Senior Agent`), live backend `/health` status, manual handling baseline slider (`120s–600s`), and one-click **Seed demo data and policies** button.
+   - **Customer Portal**: single ticket submission (`POST /tickets`) with Track A prediction & PII-redacted preview, plus batch CSV upload (`POST /tickets/upload`) with validation/role feedback.
+   - **Agent Triage & HITL Review Queue**: filterable queue (`GET /tickets`), Track A vs. Track B badges, dual-track triage trigger (`POST /triage/{id}`), retrieved `[POL-XXX-NN]` clauses with cosine similarity scores & `INSUFFICIENT_POLICY_CONTEXT` alerts (`POST /drafts/{id}`), senior-review escalation banners, editable draft box with live session dwell-time tracking, and Approve As-Is / Approve With Edits / Reject actions (`POST /reviews/{id}`) + audit history (`GET /reviews/{id}`).
+   - **Operations & Evaluation Dashboard**: rolling 7-day Z-score spike alerts (`GET /analytics/spikes`), interactive Altair volume & Z-score charts, HITL approval/edit/rejection rates & weak-policy flags, explicitly labeled Estimated Agent Time Saved (`GET /analytics/overview`), and offline golden-set benchmarks + 6×6 Altair confusion matrix heatmap from `data/baseline_metrics.json` and `data/milestone3_metrics.json`.
+4. Authored `tests/test_milestone5.py` verifying strict AST decoupling (zero backend imports in `frontend/`), `py_compile` clean syntax, role-based access enforcement, demo seeding + spike detection, full ticket -> triage -> draft -> review -> senior-signoff lifecycle, and analytics parsing.
+
+### Test Results (Milestone 5)
+| Test / Command | Expected | Actual | Status |
+|---|---|---|---|
+| `python -m py_compile frontend/app.py frontend/api_client.py` | Clean bytecode compilation | `compile_exit=0` | PASS |
+| `pytest -v` | All M1–M5 tests pass | `55 passed in 23.15s` (10 M1 + 23 M2 + 12 M3 + 7 M4 + 3 M5) | PASS |

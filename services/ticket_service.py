@@ -48,6 +48,11 @@ def _to_ticket_response(ticket: Ticket, prediction: Prediction) -> TicketRespons
         ml_category=prediction.ml_category,
         ml_confidence=prediction.ml_confidence,
         ml_latency_ms=prediction.ml_latency_ms,
+        llm_category=prediction.llm_category,
+        llm_confidence=prediction.llm_confidence,
+        llm_latency_ms=prediction.llm_latency_ms,
+        sentiment=prediction.sentiment,
+        urgency_score=prediction.urgency_score,
         routed_source=prediction.routed_source,
     )
 

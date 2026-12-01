@@ -198,7 +198,7 @@ class DraftRequest(BaseModel):
 
 
 class TicketResponse(BaseModel):
-    """API response for a persisted ticket and its Track A ML prediction."""
+    """API response for a persisted ticket and its Track A / Track B predictions."""
 
     id: str
     external_id: Optional[str] = None
@@ -213,6 +213,11 @@ class TicketResponse(BaseModel):
     ml_category: str
     ml_confidence: float
     ml_latency_ms: float
+    llm_category: Optional[str] = None
+    llm_confidence: Optional[float] = None
+    llm_latency_ms: Optional[float] = None
+    sentiment: Optional[str] = None
+    urgency_score: Optional[int] = None
     routed_source: str
 
 
