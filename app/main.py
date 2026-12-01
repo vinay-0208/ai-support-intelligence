@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.config import get_settings
+from app.database import init_db
 from app.security import AppError
 from routers.analytics import router as analytics_router
 from routers.drafting import router as drafting_router
@@ -14,6 +17,12 @@ from routers.policies import router as policies_router
 from routers.reviews import router as reviews_router
 from routers.tickets import router as tickets_router
 from routers.triage import router as triage_router
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    init_db()
+    yield
 
 
 def create_app() -> FastAPI:
@@ -26,6 +35,7 @@ def create_app() -> FastAPI:
             "Auditable e-commerce ticket triage, policy-grounded drafting, "
             "and human-in-the-loop operations."
         ),
+        lifespan=_lifespan,
     )
 
     @app.exception_handler(AppError)
