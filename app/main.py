@@ -11,6 +11,7 @@ from app.security import AppError
 from routers.analytics import router as analytics_router
 from routers.drafting import router as drafting_router
 from routers.policies import router as policies_router
+from routers.reviews import router as reviews_router
 from routers.tickets import router as tickets_router
 from routers.triage import router as triage_router
 
@@ -20,7 +21,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="AI Customer Support Intelligence System",
-        version="0.3.0",
+        version="0.4.0",
         description=(
             "Auditable e-commerce ticket triage, policy-grounded drafting, "
             "and human-in-the-loop operations."
@@ -79,6 +80,7 @@ def create_app() -> FastAPI:
     app.include_router(policies_router)
     app.include_router(triage_router)
     app.include_router(drafting_router)
+    app.include_router(reviews_router)
     app.include_router(analytics_router)
     return app
 

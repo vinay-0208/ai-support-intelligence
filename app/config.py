@@ -18,14 +18,23 @@ TICKET_CATEGORIES: Tuple[str, ...] = (
 )
 
 SENTIMENT_LABELS: Tuple[str, ...] = ("Negative", "Neutral", "Positive")
-USER_ROLES: Tuple[str, ...] = ("customer", "agent")
+USER_ROLES: Tuple[str, ...] = ("customer", "agent", "senior_agent")
 
 POLICY_CODE_PATTERN = r"\[POL-[A-Z]{2,4}-\d{2}\]"
 
 ESTIMATED_TIME_SAVED_LABEL = (
-    "Estimated Time Saved (Benchmark Simulation vs. 4.0-min Manual Baseline — "
+    "Estimated Time Saved (Benchmark Simulation vs. 5.0-min Manual Baseline — "
     "Pending Live Production Study)"
 )
+
+
+def build_time_saved_label(manual_baseline_seconds: int) -> str:
+    """Return an explicitly labeled simulation disclaimer for estimated agent time saved."""
+    baseline_min = round(manual_baseline_seconds / 60.0, 1)
+    return (
+        f"Estimated Time Saved (Benchmark Simulation vs. {baseline_min}-min Manual Baseline — "
+        "Pending Live Production Study)"
+    )
 
 
 class Settings(BaseModel):
@@ -96,7 +105,7 @@ class Settings(BaseModel):
         default_factory=lambda: int(os.getenv("ANOMALY_MIN_COUNT", "5"))
     )
     manual_baseline_seconds: int = Field(
-        default_factory=lambda: int(os.getenv("MANUAL_BASELINE_SECONDS", "240"))
+        default_factory=lambda: int(os.getenv("MANUAL_BASELINE_SECONDS", "300"))
     )
 
 

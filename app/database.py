@@ -165,7 +165,7 @@ class DraftResponse(Base):
 
 
 class AgentReview(Base):
-    """Human-in-the-loop agent review decisions, edit distance, and dwell time."""
+    """Human-in-the-loop agent review decisions, edit distance, dwell time, and audit metadata."""
 
     __tablename__ = "agent_reviews"
 
@@ -176,10 +176,14 @@ class AgentReview(Base):
     draft_id: Mapped[Optional[str]] = mapped_column(
         String(36), ForeignKey("draft_responses.id", ondelete="SET NULL"), nullable=True
     )
-    decision: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
+    reviewer_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True, index=True)
+    reviewer_role: Mapped[str] = mapped_column(String(24), nullable=False, default="agent")
+    decision: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     final_text: Mapped[str] = mapped_column(Text, nullable=False)
     edit_distance_ratio: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     review_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    rejection_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    senior_signoff: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     agent_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utc_now)
 

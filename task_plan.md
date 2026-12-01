@@ -4,10 +4,10 @@
 Build an auditable e-commerce customer support decision-support platform featuring dual-track ticket triage (TF-IDF + Logistic Regression vs. structured LLM), pgvector policy RAG with strict citation enforcement, anomaly spike detection, and a human-in-the-loop review workspace.
 
 ## Next Step
-Await user review of Milestone 3 deliverables, semantic retrieval metrics, and live Ollama benchmark results before starting Phase 4 (Milestone 4).
+Await user review of Milestone 4 deliverables, HITL audit/analytics endpoints, and Track A temperature-scaling results before starting Phase 5 (Frontend UI: Agent Triage Queue & Operations Analytics Dashboard).
 
 ## Current Phase
-Phase 4
+Phase 5
 
 ## Security & Governance Guardrails (All Milestones)
 - **Zero Secrets in Repo**: Never commit `.env`, `env/secrets.json`, `*.pem`, `*.key`, or real API keys (enforced by `.gitignore` and `.githooks/pre-commit`). Only `.env.example` with safe placeholder values may be committed.
@@ -49,13 +49,13 @@ Phase 4
 - **Verification Gate**: `pytest -v` passes all 45 tests (10 M1 + 23 M2 + 12 M3) in 22.30s; `all-MiniLM-L6-v2` Recall@3 = `0.8636`, HitRate@3 = `0.8909`, Precision@3 = `0.3333`; 5/5 out-of-policy golden tickets trigger `INSUFFICIENT_POLICY_CONTEXT`; zero hallucinated `[POL-XXX-NN]` citations; live Ollama `qwen3:4b` 60-ticket benchmark logged in `progress.md`.
 - **Status:** complete
 
-### Phase 4: Milestone 4 — Policy RAG Indexer & Citation-Enforced Grounded Drafting
-- [ ] Implement policy markdown ingestion and `##`-header clause chunking into `policy_chunks` with vector embeddings (`all-MiniLM-L6-v2` or embedding API) and HNSW/IVFFlat index
-- [ ] Implement top-3 cosine similarity (`<=>`) retrieval in `services/rag_engine.py` and grounded draft generation with inline `[POL-XXX-NN]` citations
-- [ ] Enforce programmatic regex citation verification against retrieved chunk IDs and structured `insufficient_context: true` abstention
-- [ ] Expose `routers/policies.py` and `routers/drafting.py` endpoints
-- **Verification Gate**: Zero hallucinated `[POL-XXX-NN]` policy IDs across all golden evaluation tickets; `insufficient_context` correctly triggered on out-of-policy queries; Retrieval Recall@3 measured and logged.
-- **Status:** pending
+### Phase 4: Milestone 4 — HITL Review Audit Workflow, Operational Analytics & Track A Calibration
+- [x] Implement `services/review_service.py` and `routers/reviews.py` (`POST /reviews/{ticket_id}`, `GET /reviews/{ticket_id}`) supporting `approved_as_is`, `approved_with_edits`, and `rejected` (mandatory `rejection_reason`), exact normalized Levenshtein edit distance ratio (`0.0–1.0`), dwell time (`review_duration_seconds`), ticket status updates, and `senior_agent` sign-off enforcement for `requires_senior_review` tickets
+- [x] Extend `services/anomaly_detector.py` and `routers/analytics.py` (`GET /analytics/overview`) with per-category HITL approval/edit/rejection rates, mean edit ratio (weak-policy flagging), and explicitly labeled Estimated Agent Time Saved against configurable manual baseline (default `300s`)
+- [x] Add post-hoc temperature-scaling probability calibration for Track A TF-IDF + LR (`services/ml_classifier.py`, `services/train_baseline.py`) and verify calibrated confidence routing (`>= 0.80`) on `data/golden_eval.json`
+- [x] Write `tests/test_milestone4.py`, run `pytest -v` across all milestones, update `task_plan.md`, `progress.md`, and `findings.md`, and STOP for review before Phase 5 (Frontend UI)
+- **Verification Gate**: `pytest -v` passes all 52 tests (10 M1 + 23 M2 + 12 M3 + 7 M4) in 21.39s; exact Levenshtein edit-ratio math verified; senior-agent sign-off guardrail verified; Track A temperature scaling (`T=0.35`) cuts golden ECE `0.4543 -> 0.1117` and fast-tracks `42/60 (70%)` at `100%` precision under `threshold=0.80`.
+- **Status:** complete
 
 ### Phase 5: Milestone 5 — Human-in-the-Loop Agent Workspace & Operations Analytics Dashboard
 - [ ] Implement `POST /api/tickets/{id}/review` (`routers/reviews.py`) recording `decision` (`approved`/`edited`/`rejected`), `final_text`, Levenshtein `edit_distance_ratio`, `review_seconds`, and `agent_notes`

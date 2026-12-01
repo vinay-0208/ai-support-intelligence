@@ -2,7 +2,17 @@
   "model_spec": {
     "vectorizer": "TfidfVectorizer(ngram_range=(1, 2), max_features=10000, sublinear_tf=True)",
     "classifier": "LogisticRegression(C=1.0, max_iter=1000, class_weight='balanced', random_state=42)",
+    "calibration_temperature": 0.35,
     "artifact_path": "models/baseline_tfidf_lr.joblib"
+  },
+  "calibration_comparison": {
+    "temperature": 0.35,
+    "uncalibrated_ece": 0.4543,
+    "calibrated_ece": 0.1117,
+    "cascade_threshold": 0.8,
+    "fast_tracked_count_at_threshold": 42,
+    "fast_tracked_rate_at_threshold": 0.7,
+    "fast_tracked_precision_at_threshold": 1.0
   },
   "stratified_synthetic_80_20": {
     "num_samples": 300,
@@ -21,6 +31,8 @@
     "weighted_precision": 1.0,
     "weighted_recall": 1.0,
     "weighted_f1": 1.0,
+    "ece": 0.0008,
+    "calibration_temperature": 0.35,
     "per_class": {
       "Refund Request": {
         "precision": 1.0,
@@ -110,9 +122,9 @@
       ]
     ],
     "latency_ms": {
-      "mean": 0.4528,
-      "p50": 0.4412,
-      "p95": 0.5508
+      "mean": 0.4773,
+      "p50": 0.4648,
+      "p95": 0.5648
     },
     "classification_report": "                    precision    recall  f1-score   support\n\n    Refund Request     1.0000    1.0000    1.0000        50\n    Delivery Delay     1.0000    1.0000    1.0000        50\n   Payment Failure     1.0000    1.0000    1.0000        50\n   Damaged Product     1.0000    1.0000    1.0000        50\nOrder Cancellation     1.0000    1.0000    1.0000        50\n   Account / Other     1.0000    1.0000    1.0000        50\n\n          accuracy                         1.0000       300\n         macro avg     1.0000    1.0000    1.0000       300\n      weighted avg     1.0000    1.0000    1.0000       300\n",
     "train_size": 1200,
@@ -136,6 +148,8 @@
     "weighted_precision": 0.9386,
     "weighted_recall": 0.9333,
     "weighted_f1": 0.9331,
+    "ece": 0.1117,
+    "calibration_temperature": 0.35,
     "per_class": {
       "Refund Request": {
         "precision": 0.8333,
@@ -225,9 +239,9 @@
       ]
     ],
     "latency_ms": {
-      "mean": 0.4416,
-      "p50": 0.4398,
-      "p95": 0.4874
+      "mean": 0.4892,
+      "p50": 0.4828,
+      "p95": 0.5664
     },
     "classification_report": "                    precision    recall  f1-score   support\n\n    Refund Request     0.8333    1.0000    0.9091        10\n    Delivery Delay     1.0000    0.9000    0.9474        10\n   Payment Failure     1.0000    0.9000    0.9474        10\n   Damaged Product     0.9091    1.0000    0.9524        10\nOrder Cancellation     1.0000    1.0000    1.0000        10\n   Account / Other     0.8889    0.8000    0.8421        10\n\n          accuracy                         0.9333        60\n         macro avg     0.9386    0.9333    0.9331        60\n      weighted avg     0.9386    0.9333    0.9331        60\n"
   },
@@ -248,6 +262,8 @@
     "weighted_precision": 0.6667,
     "weighted_recall": 0.6111,
     "weighted_f1": 0.6071,
+    "ece": 0.4179,
+    "calibration_temperature": 1.0,
     "per_class": {
       "Refund Request": {
         "precision": 1.0,
@@ -337,9 +353,9 @@
       ]
     ],
     "latency_ms": {
-      "mean": 0.4178,
-      "p50": 0.3956,
-      "p95": 0.5125
+      "mean": 0.4306,
+      "p50": 0.4228,
+      "p95": 0.4711
     },
     "classification_report": "                    precision    recall  f1-score   support\n\n    Refund Request     1.0000    0.3333    0.5000         3\n    Delivery Delay     0.6667    0.6667    0.6667         3\n   Payment Failure     1.0000    1.0000    1.0000         3\n   Damaged Product     0.3333    0.3333    0.3333         3\nOrder Cancellation     0.5000    0.6667    0.5714         3\n   Account / Other     0.5000    0.6667    0.5714         3\n\n          accuracy                         0.6111        18\n         macro avg     0.6667    0.6111    0.6071        18\n      weighted avg     0.6667    0.6111    0.6071        18\n",
     "train_size": 42,

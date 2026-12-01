@@ -19,7 +19,14 @@ TicketCategory = Literal[
 
 SentimentLabel = Literal["Negative", "Neutral", "Positive"]
 ReviewDecision = Literal["approved", "edited", "rejected"]
-TicketStatus = Literal["new", "triaged", "resolved"]
+ReviewDisposition = Literal["approved_as_is", "approved_with_edits", "rejected"]
+TicketStatus = Literal[
+    "new",
+    "triaged",
+    "needs_rework",
+    "escalated_senior_review",
+    "resolved",
+]
 
 
 class TicketCreate(BaseModel):
@@ -111,7 +118,7 @@ class DraftResponseSchema(BaseModel):
 
 
 class AgentReviewCreate(BaseModel):
-    """Human-in-the-loop review submission (Milestone 5)."""
+    """Legacy human-in-the-loop review schema (kept for Milestone 2 schema test compatibility)."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -119,6 +126,48 @@ class AgentReviewCreate(BaseModel):
     final_text: str = Field(..., min_length=1, max_length=8000)
     review_seconds: int = Field(..., ge=0, le=86400)
     agent_notes: Optional[str] = Field(default=None, max_length=2000)
+
+
+class ReviewSubmitRequest(BaseModel):
+    """Milestone 4 HITL review submission with strict disposition and audit constraints."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    disposition: ReviewDisposition
+    draft_id: Optional[str] = Field(default=None, max_length=36)
+    final_text: Optional[str] = Field(default=None, max_length=8000)
+    review_duration_seconds: int = Field(..., ge=0, le=86400)
+    rejection_reason: Optional[str] = Field(default=None, max_length=2000)
+    agent_notes: Optional[str] = Field(default=None, max_length=2000)
+    senior_signoff: bool = False
+
+    @field_validator("rejection_reason")
+    @classmethod
+    def validate_rejection_reason_nonempty(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and not value.strip():
+            raise ValueError("rejection_reason cannot be blank whitespace")
+        return value
+
+
+class ReviewResponse(BaseModel):
+    """Persisted HITL review audit record returned by POST/GET /reviews/{ticket_id}."""
+
+    review_id: str
+    ticket_id: str
+    draft_id: Optional[str] = None
+    reviewer_id: Optional[str] = None
+    reviewer_role: str
+    disposition: ReviewDisposition
+    final_text: str
+    edit_distance_ratio: float = Field(..., ge=0.0, le=1.0)
+    review_duration_seconds: int = Field(..., ge=0)
+    rejection_reason: Optional[str] = None
+    senior_signoff: bool
+    requires_senior_review: bool
+    escalation_reasons: List[str] = Field(default_factory=list)
+    ticket_status: str
+    agent_notes: Optional[str] = None
+    reviewed_at: datetime
 
 
 class PolicyIngestRequest(BaseModel):
@@ -260,8 +309,45 @@ class CategorySpikeMetric(BaseModel):
     window_days: int
 
 
+class CategoryHITLMetric(BaseModel):
+    """Per-category HITL disposition rates and edit ratio to surface weak policy clauses."""
+
+    category: str
+    review_count: int
+    approved_as_is_rate: float
+    approved_with_edits_rate: float
+    rejection_rate: float
+    mean_edit_distance_ratio: float
+    weak_policy_flag: bool
+
+
+class HITLMetricsSummary(BaseModel):
+    """Aggregate HITL disposition and edit-distance metrics across all reviewed tickets."""
+
+    total_reviews: int
+    overall_approval_rate: float
+    approved_as_is_rate: float
+    approved_with_edits_rate: float
+    rejection_rate: float
+    mean_edit_distance_ratio: float
+    by_category: List[CategoryHITLMetric] = Field(default_factory=list)
+
+
+class TimeSavedEstimate(BaseModel):
+    """Explicitly labeled simulated agent time-saved estimate vs. configurable manual baseline."""
+
+    is_estimate: Literal[True] = True
+    disclaimer_label: str
+    manual_baseline_seconds: int
+    approved_review_count: int
+    mean_review_duration_seconds: float
+    mean_seconds_saved_per_ticket: float
+    total_estimated_seconds_saved: float
+    total_estimated_hours_saved: float
+
+
 class AnalyticsOverviewResponse(BaseModel):
-    """Operational overview including category counts and rolling Z-score spike alerts."""
+    """Operational overview including category counts, Z-score spikes, HITL rates, and time-saved estimate."""
 
     total_tickets: int
     category_counts: Dict[str, int]
@@ -270,3 +356,5 @@ class AnalyticsOverviewResponse(BaseModel):
     window_days: int
     zscore_threshold: float
     min_count: int
+    hitl_metrics: HITLMetricsSummary
+    time_saved_estimate: TimeSavedEstimate

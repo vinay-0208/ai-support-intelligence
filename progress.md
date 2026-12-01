@@ -154,3 +154,36 @@
 | `pip install sentence-transformers==4.1.0` | Clean install | Installed cleanly (`transformers 4.57.6`, `huggingface-hub 0.36.2`) | PASS |
 | `python -m services.benchmark_milestone3` | MiniLM retrieval + Mock & Ollama `qwen3:4b` 60-ticket cascade benchmark | Completed cleanly; saved `data/milestone3_metrics.json` | PASS |
 | `pytest -v` | All M1 + M2 + M3 tests pass | `45 passed in 22.30s` (10 M1 + 23 M2 + 12 M3) | PASS |
+
+---
+
+## Session: 2026-12-01 (Milestone 4)
+
+### Current Status
+- **Phase:** Phase 4 — Milestone 4 (HITL Review Audit Workflow, Operational Analytics & Track A Probability Calibration)
+- **Started:** 2026-12-01
+- **Completed:** 2026-12-01
+- **Status:** Complete — Paused for user review before starting Phase 5 (Frontend UI)
+
+### Actions Taken
+1. Extended `AgentReview` ORM model (`app/database.py`) with additive audit fields (`reviewer_id`, `reviewer_role`, `rejection_reason`, `senior_signoff`), added `senior_agent` JWT role support in `app/security.py`, and defined strict `ConfigDict(extra="forbid")` schemas (`ReviewSubmitRequest`, `ReviewResponse`, `HITLMetricsSummary`, `CategoryHITLMetric`, `TimeSavedEstimate`) in `app/schemas.py`.
+2. Implemented `services/review_service.py` and `routers/reviews.py` (`POST /reviews/{ticket_id}`, `GET /reviews/{ticket_id}`) supporting `approved_as_is`, `approved_with_edits`, and `rejected` (mandatory `rejection_reason`), exact normalized Levenshtein edit distance (`0.0–1.0`), dwell-time tracking (`review_duration_seconds`), ticket lifecycle transitions (`resolved`, `needs_rework`, `escalated_senior_review`), and fail-closed `403 SENIOR_REVIEW_REQUIRED` enforcement for flagged tickets lacking `senior_agent` + `senior_signoff=True`.
+3. Extended `services/anomaly_detector.py` and `routers/analytics.py` (`GET /analytics/overview`) with overall & per-category HITL approval/edit/rejection rates, mean edit distance ratio (`weak_policy_flag` when mean edit ratio >= `0.30` or rejection rate >= `0.25`), and explicitly labeled `TimeSavedEstimate` against configurable `manual_baseline_seconds` (default `300s`).
+4. Implemented leak-free post-hoc temperature scaling (`calibrate_temperature`, `compute_ece`) in `services/ml_classifier.py` and `services/train_baseline.py`, re-serializing `models/baseline_tfidf_lr.joblib` and logging calibration impact in `data/baseline_metrics.json`.
+5. Mounted `reviews_router` in `app/main.py`, authored `tests/test_milestone4.py`, and verified all 52 Milestone 1–4 tests pass via `pytest -v`.
+
+### Track A Post-Hoc Calibration Results (`data/golden_eval.json`, Zero Leakage)
+
+| Metric | Uncalibrated (`T = 1.0`) | Temperature-Scaled (`T = 0.35`) | Delta |
+|---|---:|---:|---:|
+| Expected Calibration Error (ECE) | 0.4543 | **0.1117** | **-75.4%** |
+| Fast-Tracked at `threshold = 0.80` | 0 / 60 (0.0%) | **42 / 60 (70.0%)** | **+70.0 pp** |
+| Fast-Tracked Precision at `0.80` | N/A | **1.0000 (42 / 42)** | **Zero errors fast-tracked** |
+| Golden OOS Accuracy / Macro F1 | 0.9333 / 0.9331 | 0.9333 / 0.9331 | Preserved 100% |
+| Mean Single-Ticket Latency | 0.442 ms | **0.489 ms** | `< 2.0 ms` SLA |
+
+### Test Results (Milestone 4)
+| Test / Command | Expected | Actual | Status |
+|---|---|---|---|
+| `python -m services.train_baseline` | Calibrated model saved + ECE/fast-track metrics logged | `T=0.35`, ECE `0.4543 -> 0.1117`, `42/60 (70%)` fast-tracked at `100%` precision | PASS |
+| `pytest -v` | All M1 + M2 + M3 + M4 tests pass | `52 passed in 21.39s` (10 M1 + 23 M2 + 12 M3 + 7 M4) | PASS |

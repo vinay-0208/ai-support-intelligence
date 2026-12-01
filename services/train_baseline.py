@@ -48,9 +48,9 @@ def run_milestone1_benchmark(
     ]
     synth_labels = [str(c) for c in df["category"].tolist()]
 
-    # 1. Primary benchmark: Stratified 80/20 split on synthetic ticket corpus
+    # 1. Primary benchmark: Stratified 80/20 split with post-hoc temperature calibration (leak-free)
     model, stratified_metrics = benchmark_stratified_split(
-        synth_texts, synth_labels, test_size=0.20, random_state=42
+        synth_texts, synth_labels, test_size=0.20, random_state=42, calibrate=True
     )
     model.save(artifact_path)
 
@@ -62,6 +62,32 @@ def run_milestone1_benchmark(
     golden_labels = [rec["category"] for rec in golden_records]
     golden_oos_metrics = model.evaluate(golden_texts, golden_labels, categories=TICKET_CATEGORIES)
 
+    # Compare pre-calibration (T=1.0) vs calibrated ECE and >=0.80 fast-track precision on golden set
+    cal_temp = model.calibration_temperature
+    model.calibration_temperature = 1.0
+    uncal_golden = model.evaluate(golden_texts, golden_labels, categories=TICKET_CATEGORIES)
+    model.calibration_temperature = cal_temp
+
+    cal_preds = [model.predict_one(r["subject"], r["body"]) for r in golden_records]
+    fast_idx = [i for i, p in enumerate(cal_preds) if p.confidence >= settings.ml_confidence_threshold]
+    fast_precision = (
+        round(
+            sum(1 for i in fast_idx if cal_preds[i].category == golden_labels[i]) / len(fast_idx),
+            4,
+        )
+        if fast_idx
+        else 0.0
+    )
+    calibration_comparison = {
+        "temperature": cal_temp,
+        "uncalibrated_ece": uncal_golden["ece"],
+        "calibrated_ece": golden_oos_metrics["ece"],
+        "cascade_threshold": settings.ml_confidence_threshold,
+        "fast_tracked_count_at_threshold": len(fast_idx),
+        "fast_tracked_rate_at_threshold": round(len(fast_idx) / len(golden_records), 4),
+        "fast_tracked_precision_at_threshold": fast_precision,
+    }
+
     # 3. Direct stratified 70/30 split on golden_eval.json (secondary reference)
     _, golden_stratified_metrics = benchmark_stratified_split(
         golden_texts, golden_labels, test_size=0.30, random_state=42
@@ -71,8 +97,10 @@ def run_milestone1_benchmark(
         "model_spec": {
             "vectorizer": "TfidfVectorizer(ngram_range=(1, 2), max_features=10000, sublinear_tf=True)",
             "classifier": "LogisticRegression(C=1.0, max_iter=1000, class_weight='balanced', random_state=42)",
+            "calibration_temperature": cal_temp,
             "artifact_path": artifact_path.as_posix(),
         },
+        "calibration_comparison": calibration_comparison,
         "stratified_synthetic_80_20": stratified_metrics,
         "golden_eval_out_of_sample": golden_oos_metrics,
         "golden_eval_stratified_70_30": golden_stratified_metrics,

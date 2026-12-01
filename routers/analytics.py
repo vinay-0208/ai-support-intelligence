@@ -1,4 +1,4 @@
-"""Thin FastAPI routes for operational analytics and rolling Z-score spike alerts."""
+"""Thin FastAPI routes for operational analytics, HITL metrics, time-saved estimates, and spike alerts."""
 
 from __future__ import annotations
 
@@ -20,15 +20,17 @@ def analytics_overview(
     window_days: Optional[int] = Query(default=None, ge=2, le=30),
     zscore_threshold: Optional[float] = Query(default=None, ge=0.5, le=10.0),
     min_count: Optional[int] = Query(default=None, ge=1, le=100),
+    manual_baseline_seconds: Optional[int] = Query(default=None, ge=30, le=3600),
     _principal: Principal = Depends(require_roles("agent")),
     db: Session = Depends(get_db_session),
 ) -> AnalyticsOverviewResponse:
-    """Return category ticket volumes and rolling 7-day Z-score spike alerts."""
+    """Return category volumes, rolling Z-score spikes, HITL approval/edit rates, and estimated time saved."""
     return get_analytics_overview(
         db=db,
         window_days=window_days,
         zscore_threshold=zscore_threshold,
         min_count=min_count,
+        manual_baseline_seconds=manual_baseline_seconds,
     )
 
 

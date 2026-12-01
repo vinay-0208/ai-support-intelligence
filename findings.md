@@ -83,6 +83,14 @@
   - Domain-trained Track A (`TF-IDF + LR`, `1.12 ms`) outperformed zero-shot `qwen3:4b` on 6-class categorization (`0.9331` vs `0.8099` Macro F1) by `+12.3 pp` at ~5,000x lower latency, while Track B adds structured sentiment/urgency/entity extraction.
   - With cascade threshold `0.50` (55% Track A fast-track, 45% Ollama escalation), Hybrid Cascade improved Macro F1 from `0.8099` -> `0.8997` (+9.0 pp) and cut mean latency by `55.7%` (`5,648 ms` -> `2,501 ms`).
 
+## Milestone 4 Empirical Findings
+- **Post-Hoc Track A Temperature Calibration (`services/ml_classifier.py`)**:
+  - Fitting temperature scalar `T = 0.35` strictly on a 15% synthetic calibration split (zero leakage onto `golden_eval.json`) reduced unseen golden Expected Calibration Error (ECE) by **75.4%**: from `0.4543` (uncalibrated) to `0.1117` (calibrated).
+  - At the spec Hybrid Cascade threshold (`ml_confidence >= 0.80`), Track A fast-tracking improved from `0/60 (0.0%)` to **`42/60 (70.0%)`** at **`1.0000` (42/42) precision** and `0.489 ms` mean latency, while all 4 Track A errors remain below `0.80` and automatically escalate to Track B LLM.
+- **HITL Audit & Escalation Governance**:
+  - Exact normalized Levenshtein edit distance (`0.0–1.0`) cleanly separates `approved_as_is` (`0.0`), `approved_with_edits` (`(0.0, 1.0]`), and `rejected` (`1.0`).
+  - `requires_senior_review` tickets (urgency 5, strongly negative sentiment, legal/safety/chargeback/fraud keywords, or `insufficient_context=True` drafts) fail closed with `403 SENIOR_REVIEW_REQUIRED` unless signed off by a `senior_agent` JWT with `senior_signoff=True`.
+
 ## Resources
 - `docs/AI Customer Support Intelligence System - Implementation Plan.pdf`
 - `.githooks/pre-commit`

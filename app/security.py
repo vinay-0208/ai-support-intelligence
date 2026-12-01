@@ -200,12 +200,12 @@ class Principal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sub: str
-    role: Literal["customer", "agent"]
+    role: Literal["customer", "agent", "senior_agent"]
 
 
 def create_access_token(
     subject: str,
-    role: Literal["customer", "agent"],
+    role: Literal["customer", "agent", "senior_agent"],
     expires_minutes: Optional[int] = None,
 ) -> str:
     """Create a signed HS256 JWT carrying subject and role claims."""
@@ -273,6 +273,9 @@ def get_current_principal(
 def require_roles(*allowed_roles: str) -> Callable[[Principal], Principal]:
     """Dependency factory enforcing JWT role separation (403 on unauthorized role)."""
     allowed_set = set(allowed_roles)
+    # senior_agent inherits standard agent endpoint access while remaining distinct for sign-off checks
+    if "agent" in allowed_set:
+        allowed_set.add("senior_agent")
 
     def _checker(principal: Principal = Depends(get_current_principal)) -> Principal:
         if principal.role not in allowed_set:
