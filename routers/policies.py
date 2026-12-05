@@ -38,7 +38,18 @@ def ingest_policies(
 ) -> PolicyIngestResponse:
     """Parse markdown policy corpus and seed all [POL-XXX-NN] chunks with embeddings."""
     settings = get_settings()
-    policies_dir = Path(payload.policies_dir) if (payload and payload.policies_dir) else settings.policies_dir
+    base_dir = settings.policies_dir.resolve()
+    if payload and payload.policies_dir:
+        requested_dir = Path(payload.policies_dir).resolve()
+        if not requested_dir.is_relative_to(base_dir):
+            raise AppError(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                code="INVALID_POLICIES_DIR",
+                message="policies_dir must reside within the configured policies directory.",
+            )
+        policies_dir = requested_dir
+    else:
+        policies_dir = base_dir
     provider = (
         get_embedding_provider(payload.embedding_provider)
         if (payload and payload.embedding_provider)

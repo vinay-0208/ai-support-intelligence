@@ -6,7 +6,12 @@ import os
 from pathlib import Path
 from typing import Tuple
 
-from pydantic import BaseModel, Field
+from dotenv import load_dotenv
+from pydantic import BaseModel, Field, model_validator
+
+load_dotenv(override=False)
+
+_DEV_JWT_SECRET = "dev-only-insecure-local-secret-change-me-32b"
 
 TICKET_CATEGORIES: Tuple[str, ...] = (
     "Refund Request",
@@ -53,7 +58,7 @@ class Settings(BaseModel):
     )
 
     jwt_secret_key: str = Field(
-        default_factory=lambda: os.getenv("JWT_SECRET_KEY", "dev-only-insecure-local-secret-change-me-32b")
+        default_factory=lambda: os.getenv("JWT_SECRET_KEY", _DEV_JWT_SECRET)
     )
     jwt_algorithm: str = Field(default_factory=lambda: os.getenv("JWT_ALGORITHM", "HS256"))
     jwt_expire_minutes: int = Field(default_factory=lambda: int(os.getenv("JWT_EXPIRE_MINUTES", "60")))
@@ -83,6 +88,7 @@ class Settings(BaseModel):
     golden_eval_path: Path = Field(
         default_factory=lambda: Path(os.getenv("GOLDEN_EVAL_PATH", "data/golden_eval.json"))
     )
+    # Fast deterministic offline default; .env.example configures sentence_transformer for live semantic RAG
     embedding_provider: str = Field(
         default_factory=lambda: os.getenv("EMBEDDING_PROVIDER", "local_hash_384")
     )
@@ -107,6 +113,16 @@ class Settings(BaseModel):
     manual_baseline_seconds: int = Field(
         default_factory=lambda: int(os.getenv("MANUAL_BASELINE_SECONDS", "300"))
     )
+
+    @model_validator(mode="after")
+    def _validate_production_secrets(self) -> "Settings":
+        """Fail closed if the insecure dev JWT secret is used outside dev/test environments."""
+        if self.app_env.lower() not in ("development", "dev", "test", "testing"):
+            if not self.jwt_secret_key or self.jwt_secret_key == _DEV_JWT_SECRET or len(self.jwt_secret_key) < 32:
+                raise ValueError(
+                    "JWT_SECRET_KEY must be set to a strong (>=32 char) secret when APP_ENV is not development/test."
+                )
+        return self
 
 
 def get_settings() -> Settings:

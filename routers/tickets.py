@@ -7,9 +7,10 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db_session
 from app.schemas import BatchUploadResponse, TicketCreate, TicketResponse
-from app.security import Principal, require_roles
+from app.security import AppError, Principal, require_roles
 from services.ml_classifier import BaselineTicketClassifier
 from services.ticket_service import (
     get_ml_classifier,
@@ -40,7 +41,14 @@ async def upload_tickets_csv(
     classifier: BaselineTicketClassifier = Depends(get_ml_classifier),
 ) -> BatchUploadResponse:
     """Validate and batch-ingest tickets from a CSV upload (agent role only, max 5 MB)."""
-    raw_bytes = await file.read()
+    limit = get_settings().csv_max_bytes
+    raw_bytes = await file.read(limit + 1)
+    if len(raw_bytes) > limit:
+        raise AppError(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            code="CSV_FILE_TOO_LARGE",
+            message=f"CSV upload exceeds maximum allowed size of {limit} bytes (5 MB).",
+        )
     return ingest_csv_batch(
         db=db,
         filename=file.filename,

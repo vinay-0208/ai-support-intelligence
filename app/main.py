@@ -1,4 +1,4 @@
-"""FastAPI application entrypoint with uniform error envelopes and Milestone 2–3 routers."""
+"""FastAPI application entrypoint with uniform error envelopes and all operational routers."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="AI Customer Support Intelligence System",
-        version="0.4.0",
+        version="1.0.0",
         description=(
             "Auditable e-commerce ticket triage, policy-grounded drafting, "
             "and human-in-the-loop operations."

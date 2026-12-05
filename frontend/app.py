@@ -75,25 +75,6 @@ STATUSES = [
     "resolved",
 ]
 
-_ESCALATION_KEYWORDS = (
-    "lawyer",
-    "attorney",
-    "lawsuit",
-    "small-claims",
-    "ftc",
-    "bbb",
-    "chargeback",
-    "bank dispute",
-    "formal dispute",
-    "unauthorized",
-    "hacked",
-    "burned",
-    "scalded",
-    "injury",
-    "urgent care",
-    "spoiled",
-)
-
 
 def _inject_styles() -> None:
     st.markdown(
@@ -314,10 +295,18 @@ def _ticket_requires_senior_ui(
     triage_item: Optional[HybridTriageItem] = None,
     draft_item: Optional[GroundedDraftItem] = None,
 ) -> tuple[bool, List[str]]:
-    """Client-side proactive escalation detector so UI locks & badges stay aligned with backend guardrails."""
+    """Combine backend-authoritative ticket escalation flags with cached triage/draft signals."""
     reasons: List[str] = []
+    if ticket.requires_senior_review:
+        for r in ticket.escalation_reasons:
+            if r not in reasons:
+                reasons.append(r)
+        if not reasons:
+            reasons.append("requires_senior_review")
     if triage_item and triage_item.requires_senior_review:
-        reasons.extend(triage_item.escalation_reasons)
+        for r in triage_item.escalation_reasons:
+            if r not in reasons:
+                reasons.append(r)
     if draft_item:
         if draft_item.requires_senior_review:
             for r in draft_item.escalation_reasons:
@@ -329,14 +318,10 @@ def _ticket_requires_senior_ui(
         reasons.append("escalated_senior_review")
     if ticket.urgency_score == 5 and "critical_urgency_5" not in reasons:
         reasons.append("critical_urgency_5")
-
-    lower = f"{ticket.subject_clean} {ticket.body_clean}".lower()
-    if any(kw in lower for kw in _ESCALATION_KEYWORDS) and not reasons:
-        reasons.append("high_risk_legal_or_chargeback_signal")
     return len(reasons) > 0, reasons
 
 
-def _build_sidebar_and_client() -> tuple[SupportAPIClient, UserRole, int]:
+def _build_sidebar_and_client() -> tuple[SupportAPIClient, UserRole, int, Optional[List[TicketItem]]]:
     st.sidebar.markdown(
         '<div style="font-size:1.05rem;font-weight:700;color:#F8FAFC;margin-bottom:0.15rem;">'
         'AI Support Intelligence</div>'
@@ -378,10 +363,12 @@ def _build_sidebar_and_client() -> tuple[SupportAPIClient, UserRole, int]:
     )
 
     pending_escalations = 0
+    prefetched_tickets: Optional[List[TicketItem]] = None
     if role in ("agent", "senior_agent"):
         all_tickets: List[TicketItem] = []
         try:
             all_tickets = client.list_tickets(limit=100)
+            prefetched_tickets = all_tickets
         except APIError:
             pass
 
@@ -425,7 +412,7 @@ def _build_sidebar_and_client() -> tuple[SupportAPIClient, UserRole, int]:
         st.sidebar.divider()
         st.sidebar.caption("Switch to Support Agent or Senior Agent to seed demo data or access triage & analytics.")
 
-    return client, role, pending_escalations
+    return client, role, pending_escalations, prefetched_tickets
 
 
 def _render_top_header(role: UserRole, pending_escalations: int) -> str:
@@ -546,7 +533,11 @@ def _render_customer_portal(client: SupportAPIClient, role: UserRole) -> None:
                     st.error(_format_api_error(exc))
 
 
-def _render_agent_triage_queue(client: SupportAPIClient, role: UserRole) -> None:
+def _render_agent_triage_queue(
+    client: SupportAPIClient,
+    role: UserRole,
+    prefetched_tickets: Optional[List[TicketItem]] = None,
+) -> None:
     if role == "customer":
         st.warning("Agent Triage & HITL Review Queue requires **Support Agent** or **Senior Agent** role.")
         return
@@ -577,11 +568,14 @@ def _render_agent_triage_queue(client: SupportAPIClient, role: UserRole) -> None
                 st.rerun()
 
     try:
-        tickets = client.list_tickets(
-            status=None if status_filter == "All" else status_filter,
-            category=None if category_filter == "All" else category_filter,
-            limit=100,
-        )
+        if status_filter == "All" and category_filter == "All" and prefetched_tickets is not None:
+            tickets = prefetched_tickets
+        else:
+            tickets = client.list_tickets(
+                status=None if status_filter == "All" else status_filter,
+                category=None if category_filter == "All" else category_filter,
+                limit=100,
+            )
     except APIError as exc:
         st.error(_format_api_error(exc))
         return
@@ -1157,13 +1151,13 @@ def main() -> None:
     )
     _inject_styles()
 
-    client, role, pending_escalations = _build_sidebar_and_client()
+    client, role, pending_escalations, prefetched_tickets = _build_sidebar_and_client()
     active_view = _render_top_header(role, pending_escalations)
 
     if active_view == "portal":
         _render_customer_portal(client, role)
     elif active_view == "triage":
-        _render_agent_triage_queue(client, role)
+        _render_agent_triage_queue(client, role, prefetched_tickets=prefetched_tickets)
     else:
         _render_operations_dashboard(client, role)
 

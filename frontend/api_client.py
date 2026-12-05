@@ -65,6 +65,8 @@ class TicketItem(BaseModel):
     sentiment: Optional[str] = None
     urgency_score: Optional[int] = None
     routed_source: str
+    requires_senior_review: bool = False
+    escalation_reasons: List[str] = Field(default_factory=list)
 
 
 class BatchUploadSummary(BaseModel):

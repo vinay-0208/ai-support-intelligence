@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Generator, List, Optional
 
 from sqlalchemy import (
+    DDL,
     JSON,
     Boolean,
     DateTime,
@@ -18,6 +19,7 @@ from sqlalchemy import (
     Text,
     TypeDecorator,
     create_engine,
+    event,
     text,
 )
 from sqlalchemy.engine import Engine
@@ -111,7 +113,7 @@ class Prediction(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_new_uuid)
     ticket_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("tickets.id", ondelete="CASCADE"), nullable=False, index=True
+        String(36), ForeignKey("tickets.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
     )
 
     ml_category: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
@@ -195,6 +197,16 @@ class AgentReview(Base):
 Index("ix_tickets_status_created_at", Ticket.status, Ticket.created_at)
 Index("ix_predictions_ml_cat_created_at", Prediction.ml_category, Prediction.created_at)
 
+# PostgreSQL-only pgvector HNSW cosine index for fast semantic policy retrieval
+event.listen(
+    PolicyChunk.__table__,
+    "after_create",
+    DDL(
+        "CREATE INDEX IF NOT EXISTS ix_policy_chunks_embedding_hnsw "
+        "ON policy_chunks USING hnsw (embedding vector_cosine_ops)"
+    ).execute_if(dialect="postgresql"),
+)
+
 _engine: Optional[Engine] = None
 _session_factory: Optional[sessionmaker[Session]] = None
 
@@ -216,11 +228,22 @@ def get_engine() -> Engine:
 
 
 def init_db(engine: Optional[Engine] = None) -> None:
-    """Create database tables (and enable pgvector extension when running on PostgreSQL)."""
+    """Create database tables (and enable pgvector extension when running on PostgreSQL with privileges)."""
     target_engine = engine or get_engine()
     if target_engine.dialect.name == "postgresql":
-        with target_engine.begin() as conn:
-            conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        with target_engine.connect() as conn:
+            is_super = bool(
+                conn.execute(text("SELECT usesuper FROM pg_user WHERE usename = current_user")).scalar()
+            )
+            can_create = bool(
+                conn.execute(text("SELECT has_schema_privilege(current_user, 'public', 'CREATE')")).scalar()
+            )
+        if is_super:
+            with target_engine.begin() as conn:
+                conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        if not can_create:
+            # Least-privilege runtime role cannot run DDL; schema must be provisioned by admin/migrations.
+            return
     Base.metadata.create_all(bind=target_engine)
 
 

@@ -23,8 +23,8 @@ _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WHITESPACE_RE = re.compile(r"\s+")
 
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
-# 13-19 digit card numbers separated by optional spaces or hyphens
-_CARD_RE = re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)")
+# 13-19 digit card numbers separated by optional spaces or hyphens (never consumes trailing space)
+_CARD_RE = re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)")
 # Labeled bank/account/routing/SSN identifiers or explicit SSN format
 _LABELED_ACCOUNT_RE = re.compile(
     r"\b(?:account|acct|routing|iban|bank\s*acct|ssn)\s*(?:number|no\.?|#|id)?\s*[:#-]?\s*[A-Za-z0-9-]{6,22}\b",
@@ -75,10 +75,33 @@ def strip_html(text: str) -> str:
     return _WHITESPACE_RE.sub(" ", without_tags).strip()
 
 
+def _passes_luhn(digits: str) -> bool:
+    """Return True if a digit-only string satisfies the Luhn checksum."""
+    total = 0
+    for idx, ch in enumerate(reversed(digits)):
+        val = int(ch)
+        if idx % 2 == 1:
+            val *= 2
+            if val > 9:
+                val -= 9
+        total += val
+    return total % 10 == 0
+
+
+def _redact_card_match(match: re.Match[str]) -> str:
+    raw = match.group(0)
+    digits = re.sub(r"[ -]", "", raw)
+    # Formatted 4-4-4-4 card groups (with spaces/hyphens) or Luhn-valid continuous digits
+    # are masked; non-Luhn unseparated digit strings (e.g. carrier tracking IDs) are preserved.
+    if ("-" in raw or " " in raw) or _passes_luhn(digits):
+        return "[REDACTED_CARD]"
+    return raw
+
+
 def redact_pii(text: str) -> str:
     """Mask emails, card numbers, account/SSN numbers, and phone numbers prior to LLM calls."""
     cleaned = _EMAIL_RE.sub("[REDACTED_EMAIL]", text)
-    cleaned = _CARD_RE.sub("[REDACTED_CARD]", cleaned)
+    cleaned = _CARD_RE.sub(_redact_card_match, cleaned)
     cleaned = _LABELED_ACCOUNT_RE.sub("[REDACTED_ACCOUNT]", cleaned)
     cleaned = _SSN_RE.sub("[REDACTED_ACCOUNT]", cleaned)
     cleaned = _PHONE_RE.sub("[REDACTED_PHONE]", cleaned)
@@ -96,10 +119,23 @@ def compute_content_hash(subject: str, body: str) -> str:
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
+_BENIGN_BULLET_RE = re.compile(r"^-\s+[A-Za-z]")
+_BENIGN_HANDLE_RE = re.compile(r"^@[A-Za-z0-9_.-]+(?:\s|$)")
+_BENIGN_INTL_PHONE_RE = re.compile(r"^\+\d{1,3}[\s.-](?:\(\d{2,4}\)|\d{3})[\s.-]\d{3}[\s.-]\d{4}(?:\s|$)")
+
+
 def detect_formula_injection(value: str) -> bool:
     """Return True if a CSV cell starts with a spreadsheet formula trigger (=, +, -, @)."""
     stripped = value.lstrip(" \t\r\n")
-    return bool(stripped) and stripped[0] in FORMULA_TRIGGER_CHARS
+    if not stripped or stripped[0] not in FORMULA_TRIGGER_CHARS:
+        return False
+    if stripped[0] == "=":
+        return True
+    if _BENIGN_BULLET_RE.match(stripped) or _BENIGN_INTL_PHONE_RE.match(stripped):
+        return False
+    if stripped[0] == "@" and _BENIGN_HANDLE_RE.match(stripped) and "(" not in stripped:
+        return False
+    return True
 
 
 def sanitize_formula_cell(value: str) -> str:

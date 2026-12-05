@@ -7,7 +7,7 @@ from typing import List, Optional
 
 from fastapi import status
 from pydantic import ValidationError
-from sqlalchemy import or_, select
+from sqlalchemy import and_, case, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -19,6 +19,7 @@ from app.security import (
     compute_content_hash,
     parse_and_validate_csv,
 )
+from services.llm_classifier import evaluate_escalation_rules
 from services.ml_classifier import BaselineTicketClassifier
 
 _cached_classifier: Optional[BaselineTicketClassifier] = None
@@ -34,6 +35,15 @@ def get_ml_classifier() -> BaselineTicketClassifier:
 
 
 def _to_ticket_response(ticket: Ticket, prediction: Prediction) -> TicketResponse:
+    requires_senior, escalation_reasons = evaluate_escalation_rules(
+        text=f"{ticket.subject_clean} {ticket.body_clean}",
+        sentiment=prediction.sentiment,
+        urgency=prediction.urgency_score,
+    )
+    if ticket.status == "escalated_senior_review" and "escalated_senior_review" not in escalation_reasons:
+        requires_senior = True
+        escalation_reasons.append("escalated_senior_review")
+
     return TicketResponse(
         id=ticket.id,
         external_id=ticket.external_id,
@@ -54,6 +64,8 @@ def _to_ticket_response(ticket: Ticket, prediction: Prediction) -> TicketRespons
         sentiment=prediction.sentiment,
         urgency_score=prediction.urgency_score,
         routed_source=prediction.routed_source,
+        requires_senior_review=requires_senior,
+        escalation_reasons=escalation_reasons,
     )
 
 
@@ -77,6 +89,12 @@ def ingest_single_ticket(
 
     subject_clean = clean_ticket_text(payload.subject)
     body_clean = clean_ticket_text(payload.body)
+    if not subject_clean or not body_clean:
+        raise AppError(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            code="EMPTY_CLEAN_TEXT",
+            message="Ticket subject and body must contain readable text after HTML stripping.",
+        )
     content_hash = compute_content_hash(subject_clean, body_clean)
 
     # Deduplication check on external_id or content_hash
@@ -176,6 +194,12 @@ def ingest_csv_batch(
 
         subject_clean = clean_ticket_text(validated.subject)
         body_clean = clean_ticket_text(validated.body)
+        if not subject_clean or not body_clean:
+            raise AppError(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                code="EMPTY_CLEAN_TEXT",
+                message=f"CSV row {int(row_idx) + 1} has empty text after HTML stripping.",
+            )
         content_hash = compute_content_hash(subject_clean, body_clean)
 
         if content_hash in existing_hashes or (validated.external_id and validated.external_id in existing_ext_ids):
@@ -245,7 +269,11 @@ def list_tickets(
     if status_filter:
         stmt = stmt.where(Ticket.status == status_filter)
     if category_filter:
-        stmt = stmt.where(Prediction.ml_category == category_filter)
+        effective_category = case(
+            (and_(Prediction.routed_source == "llm", Prediction.llm_category.is_not(None)), Prediction.llm_category),
+            else_=Prediction.ml_category,
+        )
+        stmt = stmt.where(effective_category == category_filter)
 
     rows = db.execute(stmt).all()
     return [_to_ticket_response(ticket, pred) for ticket, pred in rows]

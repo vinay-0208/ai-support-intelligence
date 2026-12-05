@@ -8,6 +8,7 @@ import time
 from typing import Dict, List, Optional, Protocol, Sequence, Tuple
 
 import httpx
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -234,7 +235,7 @@ class OllamaLLMProvider:
                 result = LLMTriageResult.model_validate(parsed)
                 elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
                 return result, elapsed_ms
-            except Exception as exc:
+            except (json.JSONDecodeError, ValidationError, ValueError) as exc:
                 last_exc = exc
                 if attempt + 1 < self.max_retries:
                     time.sleep(0.3 * (2**attempt))

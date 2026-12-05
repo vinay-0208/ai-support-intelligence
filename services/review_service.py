@@ -105,6 +105,13 @@ def submit_agent_review(
     principal: Principal,
 ) -> ReviewResponse:
     """Validate disposition, enforce senior sign-off guardrails, compute edit ratio, and persist audit."""
+    if ticket.status == "resolved":
+        raise AppError(
+            status_code=status.HTTP_409_CONFLICT,
+            code="TICKET_ALREADY_RESOLVED",
+            message=f"Ticket '{ticket.id}' is already resolved and cannot be reviewed again.",
+        )
+
     draft: Optional[DraftResponse] = None
     if payload.draft_id:
         draft = (
@@ -190,6 +197,21 @@ def submit_agent_review(
                 ),
                 details=escalation_reasons,
             )
+
+    if (
+        payload.disposition == "approved_as_is"
+        and draft is not None
+        and draft.insufficient_context
+        and not (principal.role == "senior_agent" and payload.senior_signoff)
+    ):
+        raise AppError(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            code="INSUFFICIENT_CONTEXT_CANNOT_APPROVE_AS_IS",
+            message=(
+                "Cannot submit 'approved_as_is' for an INSUFFICIENT_POLICY_CONTEXT draft; "
+                "use 'approved_with_edits', 'rejected', or explicit senior_signoff."
+            ),
+        )
 
     # 3. Update ticket lifecycle status based on disposition and escalation state
     if payload.disposition in ("approved_as_is", "approved_with_edits"):

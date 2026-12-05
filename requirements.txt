@@ -16,17 +16,13 @@ httpx==0.28.1
 SQLAlchemy==2.0.39
 psycopg[binary]==3.2.6
 pgvector==0.3.6
-alembic==1.15.2
 
 # LLM & Embeddings (Milestone 3 & 4)
-google-genai==1.12.1
 sentence-transformers==4.1.0
-tenacity==9.0.0
 
 # Agent UI & Analytics Dashboard (Milestone 5)
 streamlit==1.45.1
 altair==5.5.0
-rapidfuzz==3.13.0
 
 # Testing & Quality
 pytest==8.3.4
